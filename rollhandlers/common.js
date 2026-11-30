@@ -2488,8 +2488,42 @@ function getBestEquippedArmor() {
   return bestEquippedArmor;
 }
 
-// Gets the Resistance, Immunity, and Vulnerability from a token
-function getRIV(target) {
+// Snapshot of the attacker that a target's conditional RIV can be tested
+// against. Carried in damage roll metadata (isWeaponAttack / attackerEffects)
+// so the Apply Damage macro, which only sees the target, still knows who hit it.
+function getAttackerRIVContext(token, isWeaponAttack) {
+  return {
+    isWeaponAttack: isWeaponAttack === true,
+    attackerEffects: _asArray(token?.effects)
+      .map((e) => _slugifyName(e?.name))
+      .filter(Boolean),
+  };
+}
+
+// A conditional RIV entry, e.g. "Piercing damage from weapons wielded by
+// creatures under the effect of a Bless spell". Returns the damage types it
+// grants when the attack context satisfies the condition, [] when it does not,
+// or null when the entry is not a conditional phrase (a plain damage type).
+const _RIV_ATTACKER_EFFECT_REGEX =
+  /^(.+?)(?:\s+damage)?\s+from\s+weapons\s+wielded\s+by\s+creatures\s+under\s+the\s+effects?\s+of\s+(?:an?\s+|the\s+)?(.+?)(?:\s+spell)?\.?$/i;
+function _resolveConditionalRIV(entry, context) {
+  const match = entry.match(_RIV_ATTACKER_EFFECT_REGEX);
+  if (!match) return null;
+  const types = match[1]
+    .split(/\s+(?:and|or)\s+/)
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+  const effectSlug = _slugifyName(match[2]);
+  const applies =
+    context?.isWeaponAttack === true &&
+    _asArray(context?.attackerEffects).includes(effectSlug);
+  return applies ? types : [];
+}
+
+// Gets the Resistance, Immunity, and Vulnerability from a token.
+// context (optional): attacker info from getAttackerRIVContext, used to resolve
+// conditional entries. Without it, conditional entries never apply.
+function getRIV(target, context = {}) {
   const resistString = (target.data?.resistances || "").toLowerCase();
   const immuneString = (target.data?.immunities || "").toLowerCase();
   const vulnString = (target.data?.vulnerabilities || "").toLowerCase();
@@ -2613,25 +2647,25 @@ function getRIV(target) {
   let remainingImmuneString = extractPatterns(immuneString, "immunity");
   let remainingVulnString = extractPatterns(vulnString, "vulnerability");
 
-  // Split remaining strings by commas to capture additional values
-  resistances.push(
-    ...remainingResistString
-      .split(/[,;]/) // Split by both comma and semicolon
-      .map((r) => r.toLowerCase().trim())
-      .filter((r) => r),
-  );
-  immunities.push(
-    ...remainingImmuneString
-      .split(/[,;]/) // Split by both comma and semicolon
-      .map((i) => i.toLowerCase().trim())
-      .filter((i) => i),
-  );
-  vulnerabilities.push(
-    ...remainingVulnString
-      .split(/[,;]/) // Split by both comma and semicolon
-      .map((v) => v.toLowerCase().trim())
-      .filter((v) => v),
-  );
+  // Split remaining strings by commas/semicolons to capture additional values.
+  // Conditional entries resolve against the attack context instead of being
+  // added verbatim.
+  const splitEntries = (str) => {
+    const out = [];
+    str
+      .split(/[,;]/)
+      .map((s) => s.toLowerCase().trim())
+      .filter((s) => s)
+      .forEach((entry) => {
+        const conditional = _resolveConditionalRIV(entry, context);
+        if (conditional === null) out.push(entry);
+        else out.push(...conditional);
+      });
+    return out;
+  };
+  resistances.push(...splitEntries(remainingResistString));
+  immunities.push(...splitEntries(remainingImmuneString));
+  vulnerabilities.push(...splitEntries(remainingVulnString));
 
   // Then add RIV from modifiers
   const modifiers = getEffectsAndModifiersForToken(target, [

@@ -1,4 +1,4 @@
-function getGrazeMacro(abilityMod) {
+function getGrazeMacro(abilityMod, rivContext = {}) {
   return `
 \`\`\`Apply_Graze_Damage
 let targets = api.getSelectedOrDroppedToken();
@@ -20,7 +20,7 @@ targets.forEach(target => {
   if (target && target.data) {
     let damage = 0;
 
-    const RIV = getRIV(target);
+    const RIV = getRIV(target, ${JSON.stringify(rivContext)});
 
     // First, just get the total of all damage for each type
     const damageByType = {};
@@ -209,7 +209,7 @@ const getMasteryProperties = (
           "If your attack roll with this weapon misses a creature, you can deal damage to that creature equal to the ability modifier you used to make the attack roll. This damage is the same type dealt by the weapon, and the damage can be increased only by increasing the ability modifier.",
         // Here we make a macro to apply damage equal the the ability mod
         effect: null,
-        macro: getGrazeMacro(abilityMod),
+        macro: getGrazeMacro(abilityMod, rivContext),
       };
     case "Nick":
       return {
@@ -324,6 +324,11 @@ const minRoll = data?.roll?.metadata?.minRoll;
 
 // If it was a spell attack, we need to pass this along in damage metadata
 const isSpell = data?.roll?.metadata?.isSpell === true;
+// Attacker context for conditional RIV, forwarded to the damage roll.
+const rivContext = {
+  isWeaponAttack: data?.roll?.metadata?.isWeaponAttack === true,
+  attackerEffects: data?.roll?.metadata?.attackerEffects || [],
+};
 
 // Find the undropped d20, and if minroll is set
 // alter the actual roll to be the minroll if it's lower
@@ -438,6 +443,8 @@ const damageMetadata = {
   isSpell: isSpell,
   damageIgnoresResistances: damageIgnoresResistances,
   damageIgnoresImmunities: damageIgnoresImmunities,
+  isWeaponAttack: rivContext.isWeaponAttack,
+  attackerEffects: rivContext.attackerEffects,
 };
 
 // Add damage button to message

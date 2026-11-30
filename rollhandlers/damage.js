@@ -40,6 +40,12 @@ const tags = [
 const showHalf = true;
 // If the damage came from a spell, we track that here for "spell" resistance/immunity/vulnerability
 const isSpell = data.roll?.metadata?.isSpell === true;
+// Attacker context for conditional RIV (e.g. vulnerable to piercing from
+// weapons wielded by creatures under the effect of Bless).
+const rivContext = {
+  isWeaponAttack: data.roll?.metadata?.isWeaponAttack === true,
+  attackerEffects: data.roll?.metadata?.attackerEffects || [],
+};
 
 // Reliable-style minimum damage die: bump every damage die below the minimum up
 // to it (e.g. "minroll2" granted by a feature). Mutates data.roll so the
@@ -77,7 +83,7 @@ targets.forEach(target => {
   if (target && target.data) {
     let damage = 0;
 
-    const RIV = getRIV(target);
+    const RIV = getRIV(target, ${JSON.stringify(rivContext)});
 
     // First, just get the total of all damage for each type
     const damageByType = {};
@@ -269,7 +275,7 @@ targets.forEach(target => {
   if (target && target.data) {
     let damage = 0;
 
-    const RIV = getRIV(target);
+    const RIV = getRIV(target, ${JSON.stringify(rivContext)});
 
     // First, just get the total of all damage for each type
     const damageByType = {};

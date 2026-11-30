@@ -732,6 +732,7 @@
         portrait: attack?.portrait,
         targetName: targetName,
         tokenId: ourToken?._id,
+        ...getAttackerRIVContext(ourToken, !String(name || "").toLowerCase().includes("unarmed")),
         targetId: target?.token?._id,
         tooltip: `Attack Roll for ${name}`,
         autoCritical: autoCritical,
@@ -772,6 +773,7 @@
         dc: 0,
         damage: damage,
         tokenId: ourToken?._id,
+        ...getAttackerRIVContext(ourToken, !String(name || "").toLowerCase().includes("unarmed")),
         damageModifiers: damageModifiers,
         masteryProperties: masteryProperties,
         attackerProficiencyBonus: proficiencyBonus,
@@ -1191,6 +1193,8 @@
     );
 
     const damageMetadata = {
+      // Attacker context for conditional RIV (e.g. Bless-gated vulnerability)
+      ...getAttackerRIVContext(api.getToken(), !String(name || "").toLowerCase().includes("unarmed")),
       // This is so that our damage handler script can tell if it was from a critical hit
       // And is set if the Attack Roll was a critical hit, but not in the case of using the Damage Button
       critical: isCritical,

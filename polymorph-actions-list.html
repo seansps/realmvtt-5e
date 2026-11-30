@@ -290,6 +290,7 @@
         critOn: critOn,
         isRanged: ranged,
         tokenId: ourToken?._id,
+        ...getAttackerRIVContext(ourToken, (attack?.data?.isAttack === true || attack?.data?.isAttack === "true")),
         targetId: target?.token?._id,
       };
       const rollModifiers = hasNoAdvantage
@@ -318,6 +319,7 @@
         damageModifiers: damageModifiers,
         isRanged: ranged,
         tokenId: ourToken?._id,
+        ...getAttackerRIVContext(ourToken, (attack?.data?.isAttack === true || attack?.data?.isAttack === "true")),
       };
       api.promptRoll(`Attack ${name}`, diceRoll, modifiers, metadata, "attack");
     }
@@ -394,6 +396,8 @@
     });
 
     const damageMetadata = {
+      // Attacker context for conditional RIV (e.g. Bless-gated vulnerability)
+      ...getAttackerRIVContext(api.getToken(), (attack?.data?.isAttack === true || attack?.data?.isAttack === "true")),
       // This is so that our damage handler script can tell if it was from a critical hit
       // And is set if the Attack Roll was a critical hit, but not in the case of using the Damage Button
       critical: isCritical,
