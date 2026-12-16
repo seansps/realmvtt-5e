@@ -473,4 +473,22 @@ section("_tokenIsBloodied — ruleset token status first, HP math fallback");
   delete ctx.api.hasStatus;
 }
 
+section("getNearestParentDataPath and generateId come from common.js");
+{
+  // Realm doesn't provide these; the sandbox doesn't stub them either.
+  // common.js declares getNearestParentDataPath with const, so it is a
+  // script-scope binding rather than a property of the context.
+  const getNearestParentDataPath = require("vm").runInContext(
+    "getNearestParentDataPath",
+    ctx,
+  );
+  assert(
+    "parent of a list row field",
+    getNearestParentDataPath("data.inventory.2.data.name"),
+    "data.inventory.2",
+  );
+  assert("top-level path has no parent", getNearestParentDataPath("data.name"), "");
+  assert("generateId gives a UUID", /^[0-9a-f-]{36}$/.test(ctx.generateId()), true);
+}
+
 process.exit(summary());

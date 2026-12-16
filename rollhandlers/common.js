@@ -314,6 +314,30 @@ function camelToNormal(skill) {
   });
 }
 
+// The chat card takes die faces from the "@(v1,v2,...)" tail of a roll's
+// rollString, not from roll.dice. When a handler changes a d20's value (e.g.
+// raising it to minRoll), rewrite that d20 in the tail too, or the card still
+// shows the original die. Returns the rollString unchanged when there is no
+// tail or no d20 showing `from`.
+function setD20InRollString(rollString, from, to) {
+  const [notation, tail] = String(rollString || "").split("@");
+  const values = tail?.match(/^\s*\(([^)]*)\)/);
+  if (!values) return rollString;
+  const list = values[1].split(",").map((value) => value.trim());
+  // Each die's size, in the order the values list them
+  const sizes = [];
+  for (const [, count, size] of notation.matchAll(/(\d*)d(\d+)/gi)) {
+    for (let i = 0; i < (parseInt(count, 10) || 1); i++)
+      sizes.push(parseInt(size, 10));
+  }
+  const index = sizes.findIndex(
+    (size, i) => size === 20 && parseInt(list[i], 10) === from,
+  );
+  if (index === -1) return rollString;
+  list[index] = String(to);
+  return `${notation}@(${list.join(",")})${tail.slice(values[0].length)}`;
+}
+
 const getNearestParentDataPath = (dataPath) => {
   const parts = dataPath.split(".data");
   return parts.length > 1 ? parts.slice(0, -1).join(".data") : "";
@@ -701,6 +725,78 @@ function getHpForLevel(conMod, recordOverride = null) {
   totalHp += getHpBonusFromModifiers(hpMaxMods);
 
   return totalHp;
+}
+
+// ─── Ability score Base ─────────────────────────────────────────────────────
+// recalcAttributeBonuses (feature-utils.js) derives every ability score as
+// data.{ability}Base + data.{ability}Bonus, floored at data.{ability}Set. A
+// score the player types, or an increase they choose (feat or background
+// ASI), must land in Base; otherwise the next recalc rebuilds the score from
+// the old Base and the change is lost.
+
+function _abilityInt(v) {
+  if (v === undefined || v === null || v === "") return null;
+  const n = parseInt(v, 10);
+  return isNaN(n) ? null : n;
+}
+
+// Base implied by the record before any change: the stored Base, or for a
+// character that predates the Base field, score minus the current bonus (the
+// same snapshot recalcAttributeBonuses takes).
+function getAbilityBase(rec, ability) {
+  const stored = _abilityInt(rec?.data?.[`${ability}Base`]);
+  if (stored !== null) return stored;
+  const score = _abilityInt(rec?.data?.[ability]) ?? 0;
+  const bonus = _abilityInt(rec?.data?.[`${ability}Bonus`]) ?? 0;
+  return score - bonus;
+}
+
+// Score from a Base: Base + Bonus, raised to the attributeSet floor if one
+// applies (e.g. Amulet of Health keeps CON at 19).
+function getAbilityScoreFromBase(rec, ability, base) {
+  const bonus = _abilityInt(rec?.data?.[`${ability}Bonus`]) ?? 0;
+  const set = _abilityInt(rec?.data?.[`${ability}Set`]);
+  const total = base + bonus;
+  return set !== null && total < set ? set : total;
+}
+
+// Ability score field onchange: the typed value is the score the player wants
+// before any attributeSet floor, so Base = typed - Bonus.
+function onAbilityScoreChanged(value, ability) {
+  const typed = _abilityInt(value);
+  if (typed === null) return;
+  const bonus = _abilityInt(record?.data?.[`${ability}Bonus`]) ?? 0;
+  const base = typed - bonus;
+  const total = getAbilityScoreFromBase(record, ability, base);
+  const fieldsToSet = { [`data.${ability}Base`]: base };
+  if (total !== typed) fieldsToSet[`data.${ability}`] = total;
+  setModifier(total, ability, {}, fieldsToSet);
+  api.setValues(fieldsToSet);
+}
+
+// For an ASI that writes new scores ({ "data.strength": 15, ... }): moves the
+// increase into Base and returns those Base writes, so it survives the next
+// recalc. Rewrites each score in scoreFields to Base + Bonus (with any
+// attributeSet floor), which is the score unchanged unless a floor applies.
+function applyAbilityIncreasesToBase(scoreFields, rec) {
+  const out = {};
+  const abilities = [
+    "strength",
+    "dexterity",
+    "constitution",
+    "intelligence",
+    "wisdom",
+    "charisma",
+  ];
+  abilities.forEach((ability) => {
+    const next = _abilityInt(scoreFields?.[`data.${ability}`]);
+    if (next === null) return;
+    const current = _abilityInt(rec?.data?.[ability]) ?? 0;
+    const base = getAbilityBase(rec, ability) + (next - current);
+    out[`data.${ability}Base`] = base;
+    scoreFields[`data.${ability}`] = getAbilityScoreFromBase(rec, ability, base);
+  });
+  return out;
 }
 
 // On Change of Attributes, Set the Relavant Mods
@@ -2780,6 +2876,32 @@ function getRIV(target, context = {}) {
   };
 }
 
+// Adds the named effects a token does not already have. Adding an effect the
+// token already carries stacks another copy, so a creature at 0 HP that takes
+// another hit would pile up Unconscious, Prone or Dead.
+function addEffectsIfMissing(names, token) {
+  if (!token) return;
+  const has = _asArray(token.effects).map((e) =>
+    String(e?.name || "").trim().toLowerCase(),
+  );
+  const missing = names.filter((n) => !has.includes(n.toLowerCase()));
+  if (missing.length === 1) {
+    api.addEffect(missing[0], token);
+  } else if (missing.length > 1) {
+    api.addEffects(missing, token);
+  }
+}
+
+// A creature dropped to 0 HP: Dead for an NPC, Unconscious and Prone for a
+// character.
+function addZeroHpEffects(token) {
+  if (!token) return;
+  addEffectsIfMissing(
+    token.recordType === "npcs" ? ["Dead"] : ["Unconscious", "Prone"],
+    token,
+  );
+}
+
 // If the target is currently dying (0 hp) we add a death save failure
 // We add two if it it was from a critical hit
 // If they are then at 3, we add the 'Dead' effect
@@ -2797,7 +2919,7 @@ function applyDeathFailures(target, isCritical) {
 
     // If they have three, we add the 'Dead' effect
     if (failures >= 3) {
-      api.addEffect("Dead", target);
+      addEffectsIfMissing(["Dead"], target);
     }
   }
 }
@@ -2805,7 +2927,7 @@ function applyDeathFailures(target, isCritical) {
 function applyInstantDeath(target) {
   // Update death save failures
   api.setValueOnToken(target, "data.deathSaveFailures", 3);
-  api.addEffect("Dead", target);
+  addEffectsIfMissing(["Dead"], target);
 }
 
 // Builds a JS snippet (string) embedded into a spell's damage-button macro that
@@ -5364,12 +5486,7 @@ targets.forEach(target => {
     // If damage > 0, float text
     if (damage > 0) {
       if ((curhp + oldTempHp) - damage <= 0) {
-        if (target.recordType === 'npcs') {
-          api.addEffect("Dead", target);
-        }
-        else {
-          api.addEffects(["Unconscious", "Prone"], target);
-        }
+        addZeroHpEffects(target);
       }
       api.floatText(target, \`-\$\{damage\}\`, '#FF0000');
     }

@@ -82,7 +82,7 @@ const allMods = getEffectsAndModifiersForToken(
 
 ### UI Conventions
 
-- Lists use `_id` field with `generateUuid()` for unique identifiers
+- Lists use `_id` field with `generateId()` (defined in `rollhandlers/common.js`) for unique identifiers
 - Trait objects structure: `{ _id, name, identified, data }`
 - Hidden field control via `fields.[fieldname].hidden` properties
 - Conditional visibility based on data values
@@ -101,7 +101,7 @@ Fields such as `onload` and `onchange` only work on Realm VTT field HTML, not on
 ### Adding New Features
 
 1. Check existing patterns in similar files (e.g., other `-main.html` or `-list.html` files)
-2. Use `generateUuid()` when adding items to lists
+2. Use `generateId()` (defined in `rollhandlers/common.js`) when adding items to lists
 3. Implement `showHideFields()` for dynamic UI elements
 4. Handle drag-and-drop via `onDrop()` functions
 

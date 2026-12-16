@@ -74,11 +74,11 @@ function makeItem(data = {}, fields = {}, spells = {}) {
     record,
     console,
     dataPath: "",
-    assetUrl: "https://assets.test/",
-    // No parent path — the handlers then treat `record` as the item itself,
-    // which is the compendium-record case (the riskiest one, since that is
+    // dataPath "" gives no parent path from common.js's
+    // getNearestParentDataPath, so the handlers treat `record` as the item
+    // itself: the compendium-record case (the riskiest one, since that is
     // where onload fires on open).
-    getNearestParentDataPath: () => "",
+    assetUrl: "https://assets.test/",
   });
   // The scroll handlers lean on applyScrollDefaults (commonScript), so load it.
   new vm.Script(COMMON, { filename: "common.js" }).runInContext(ctx);

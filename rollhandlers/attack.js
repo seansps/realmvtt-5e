@@ -62,12 +62,7 @@ targets.forEach(target => {
     // If damage > 0, float text
     if (damage > 0) {
       if ((curhp + oldTempHp) - damage <= 0) {
-        if (target.recordType === 'npcs') {
-          api.addEffect("Dead", target);
-        }
-        else {
-          api.addEffects(["Unconscious", "Prone"], target);
-        }
+        addZeroHpEffects(target);
       }
       api.floatText(target, \`-\$\{damage\}\`, '#FF0000');
     }
@@ -343,6 +338,8 @@ if (roll.dice) {
     let value = parseInt(d.value, 10);
     if (d.type === 20 && d.reason !== "dropped") {
       if (minRoll && value < minRoll) {
+        // The card shows the die from rollString, so raise it there too
+        roll.rollString = setD20InRollString(roll.rollString, value, minRoll);
         roll.total += minRoll - value;
         value = minRoll;
       }
@@ -374,7 +371,8 @@ if (beyond20Target && dc <= 0) {
   dc = parseInt(getArmorClassForToken(beyond20Target) || "0", 10) || 0;
 }
 
-const total = data?.roll?.total || 0;
+// Use the adjusted total: minRoll may have raised the d20 above.
+const total = roll.total || 0;
 const isHit = total >= dc && dc > 0;
 
 // If it's an auto critical, we need to set isCritical to true

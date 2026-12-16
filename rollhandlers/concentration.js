@@ -15,6 +15,8 @@ if (roll.dice) {
     let value = parseInt(d.value, 10);
     if (d.type === 20 && d.reason !== 'dropped') {
       if (minRoll && value < minRoll) {
+        // The card shows the die from rollString, so raise it there too
+        roll.rollString = setD20InRollString(roll.rollString, value, minRoll);
         roll.total += (minRoll - value);
         value = minRoll;
       }

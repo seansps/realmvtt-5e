@@ -124,8 +124,14 @@
         }
       });
 
+      // Move the increases into Base too, or the next attribute recalc
+      // rebuilds the scores without them.
+      const abilityBaseFields = applyAbilityIncreasesToBase(
+        fieldsToSet,
+        record,
+      );
       // Set the attributes then...
-      api.setValues(fieldsToSet, () => {
+      api.setValues({ ...fieldsToSet, ...abilityBaseFields }, () => {
         // Use the setModifier function to set the modifiers, update proficiencies,
         // and other re-calculations of modifiers as needed
         Object.keys(fieldsToSet).forEach((key) => {

@@ -26,11 +26,7 @@ if (damage > 0) {
 const token = api.getToken();
 if (value > 0 && token) {
   if (curhp <= 0) {
-    if (token.recordType === "npcs") {
-      api.addEffect("Dead", token);
-    } else {
-      api.addEffects(["Unconscious", "Prone"], token);
-    }
+    addZeroHpEffects(token);
   }
   api.floatText(token, `-${value}`, "#FF0000");
 }

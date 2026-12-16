@@ -45,7 +45,8 @@ function createSandbox() {
     console,
     dataPath: "",
     assetUrl: "https://assets.test/",
-    getNearestParentDataPath: () => "",
+    // No getNearestParentDataPath or generateId stub: Realm doesn't provide
+    // them, so the real ones from common.js must be what the tests use.
   };
   const ctx = vm.createContext(sandbox);
 

@@ -22,6 +22,8 @@ if (roll.dice) {
     let value = parseInt(d.value, 10);
     if (d.type === 20 && d.reason !== "dropped") {
       if (minRoll && value < minRoll) {
+        // The card shows the die from rollString, so raise it there too
+        roll.rollString = setD20InRollString(roll.rollString, value, minRoll);
         roll.total += minRoll - value;
         value = minRoll;
       }
@@ -119,12 +121,7 @@ targets.forEach(target => {
     // If damage > 0, float text
     if (damage > 0) {
       if ((curhp + oldTempHp) - damage <= 0) {
-        if (target.recordType === 'npcs') {
-          api.addEffect("Dead", target);
-        }
-        else {
-          api.addEffects(["Unconscious", "Prone"], target);
-        }
+        addZeroHpEffects(target);
       }
       api.floatText(target, \`-\$\{damage\}\`, '#FF0000');
     }
@@ -271,12 +268,7 @@ targets.forEach(target => {
     // If damage > 0, float text
     if (damage > 0) {
       if ((curhp + oldTempHp) - damage <= 0) {
-        if (target.recordType === 'npcs') {
-          api.addEffect("Dead", target);
-        }
-        else {
-          api.addEffects(["Unconscious", "Prone"], target);
-        }
+        addZeroHpEffects(target);
       }
       api.floatText(target, \`-\$\{damage\}\`, '#FF0000');
     }

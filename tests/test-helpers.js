@@ -53,6 +53,9 @@ function section(name) {
 function summary() {
   console.log(`\n${"─".repeat(40)}`);
   console.log(`${passed + failed} tests: ${passed} passed, ${failed} failed`);
+  // Fail the process even when a file calls summary() without process.exit,
+  // so tests/run-all.js (and CI) sees the failure.
+  if (failed > 0) process.exitCode = 1;
   return failed;
 }
 

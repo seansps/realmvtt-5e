@@ -1887,8 +1887,14 @@
         }
       });
 
+      // Move the increases into Base too, or the next attribute recalc
+      // rebuilds the scores without them.
+      const abilityBaseFields = applyAbilityIncreasesToBase(
+        fieldsToSet,
+        record,
+      );
       // Set the attributes then...
-      api.setValues(fieldsToSet, () => {
+      api.setValues({ ...fieldsToSet, ...abilityBaseFields }, () => {
         // Use the setModifier function to set the modifiers, update proficiencies,
         // and other re-calculations of modifiers as needed
         const moreValuesToSet = {};
@@ -2027,8 +2033,14 @@
         fieldsToSet[`data.${skill}Prof`] = "true";
       });
 
+      // Move the increases into Base too, or the next attribute recalc
+      // rebuilds the scores without them.
+      const abilityBaseFields = applyAbilityIncreasesToBase(
+        fieldsToSet,
+        record,
+      );
       // Set the attributes then...
-      api.setValues(fieldsToSet, () => {
+      api.setValues({ ...fieldsToSet, ...abilityBaseFields }, () => {
         // Use the setModifier function to set the modifiers, update proficiencies,
         // and other re-calculations of modifiers as needed
         const moreValuesToSet = {};
@@ -3304,7 +3316,7 @@
           buttonvariant="subtle"
           buttonposition="right"
           onclick="rollCheck('strength')"
-          onchange="setModifier(value, 'strength')"
+          onchange="onAbilityScoreChanged(value, 'strength')"
         ></attribute>
         <attribute
           field="dexterity"
@@ -3324,7 +3336,7 @@
           buttonvariant="subtle"
           buttonposition="right"
           onclick="rollCheck('dexterity')"
-          onchange="setModifier(value, 'dexterity')"
+          onchange="onAbilityScoreChanged(value, 'dexterity')"
         ></attribute>
         <attribute
           field="constitution"
@@ -3344,7 +3356,7 @@
           buttonvariant="subtle"
           buttonposition="right"
           onclick="rollCheck('constitution')"
-          onchange="setModifier(value, 'constitution')"
+          onchange="onAbilityScoreChanged(value, 'constitution')"
         ></attribute>
         <attribute
           field="intelligence"
@@ -3364,7 +3376,7 @@
           buttonvariant="subtle"
           buttonposition="right"
           onclick="rollCheck('intelligence')"
-          onchange="setModifier(value, 'intelligence')"
+          onchange="onAbilityScoreChanged(value, 'intelligence')"
         ></attribute>
         <attribute
           field="wisdom"
@@ -3384,7 +3396,7 @@
           buttonvariant="subtle"
           buttonposition="right"
           onclick="rollCheck('wisdom')"
-          onchange="setModifier(value, 'wisdom')"
+          onchange="onAbilityScoreChanged(value, 'wisdom')"
         ></attribute>
         <attribute
           field="charisma"
@@ -3404,7 +3416,7 @@
           buttonvariant="subtle"
           buttonposition="right"
           onclick="rollCheck('charisma')"
-          onchange="setModifier(value, 'charisma')"
+          onchange="onAbilityScoreChanged(value, 'charisma')"
         ></attribute>
       </div>
 
