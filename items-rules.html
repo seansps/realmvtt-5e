@@ -5,10 +5,16 @@
     const dataPathToModifier = itemDataPath
       ? `${itemDataPath}.data.modifiers`
       : "data.modifiers";
-    const modifiers = value;
+    const modifiers = Array.isArray(value) ? value : [];
     const valuesToSet = {};
 
+    // Only rows that are really there and still hide the box. Writing every
+    // index on every change re-created rows just deleted as empty
+    // { fields: { itemOnly } } entries with no data, which broke the item's
+    // equip and attune handlers.
     modifiers.forEach((modifier, index) => {
+      if (!modifier?.data) return;
+      if (modifier?.fields?.itemOnly?.hidden === false) return;
       valuesToSet[`${dataPathToModifier}.${index}.fields.itemOnly.hidden`] =
         false;
     });

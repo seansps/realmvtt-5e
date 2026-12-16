@@ -942,7 +942,7 @@
       (f) =>
         f.name === martialModName &&
         (f.data?.modifiers || []).some(
-          (m) => m.data?.type === "martialArtsDie",
+          (m) => m?.data?.type === "martialArtsDie",
         ),
     );
     const martialSource = martialFeature?.data?.source || "";

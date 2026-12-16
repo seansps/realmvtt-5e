@@ -2036,7 +2036,7 @@ function getEffectsAndModifiersForToken(
       // turn it off. Predicates that fail both ways (ordinary positive target
       // predicates) are skipped exactly as before, so no new inactive entries
       // appear in roll prompts. Only ever reached when a predicate is defined.
-      const predicate = (modifier.data?.predicate || "").trim();
+      const predicate = (modifier?.data?.predicate || "").trim();
       let predicateRetracted = false;
       if (predicate) {
         const evalPredicate = (ctx) =>
@@ -2055,24 +2055,24 @@ function getEffectsAndModifiersForToken(
         }
       }
 
-      const ruleType = modifier.data?.type || "";
+      const ruleType = modifier?.data?.type || "";
       const isPenalty = ruleType.toLowerCase().includes("penalty");
-      let value = modifier.data?.value || "";
-      if (modifier.data?.valueType === "number") {
-        value = parseInt(modifier.data?.value, 10);
+      let value = modifier?.data?.value || "";
+      if (modifier?.data?.valueType === "number") {
+        value = parseInt(modifier?.data?.value, 10);
         if (isNaN(value)) {
           value = 0;
         }
         if (isPenalty && value > 0) {
           value = -value;
         }
-      } else if (modifier.data?.valueType === "field") {
-        const fieldToUse = modifier.data?.value || "";
+      } else if (modifier?.data?.valueType === "field") {
+        const fieldToUse = modifier?.data?.value || "";
         if (fieldToUse) {
           value = target?.data?.[fieldToUse] || "";
         }
       } else if (
-        modifier.data?.valueType === "string" &&
+        modifier?.data?.valueType === "string" &&
         !value.trim().startsWith("-") &&
         isPenalty
       ) {
@@ -2080,21 +2080,21 @@ function getEffectsAndModifiersForToken(
       }
 
       // Check for strings that require replacements
-      if (modifier.data?.valueType === "string") {
+      if (modifier?.data?.valueType === "string") {
         value = checkForReplacements(value, {}, target);
       }
 
       // Only relevant if it has a value
       if (value !== 0) {
         // Check if this only applies to equipped item and mark it with ID if so
-        const itemOnly = modifier.data?.itemOnly || false;
+        const itemOnly = modifier?.data?.itemOnly || false;
         results.push({
           name: feature?.name || "Feature",
           value: value,
-          active: predicateRetracted ? false : modifier.data?.active === true,
+          active: predicateRetracted ? false : modifier?.data?.active === true,
           modifierType: ruleType,
-          field: modifier.data?.field || "",
-          valueType: modifier.data?.valueType,
+          field: modifier?.data?.field || "",
+          valueType: modifier?.data?.valueType,
           itemId: itemOnly ? feature?._id : undefined,
           isPenalty: isPenalty,
           isEffect: false,
@@ -2130,11 +2130,11 @@ function getEffectsAndModifiersForToken(
       const modifiers = feature.data?.modifiers || [];
       modifiers.forEach((modifier) => {
         if (
-          modifier.data?.type === "wildShapeBonus" &&
-          modifier.data?.field === "attack"
+          modifier?.data?.type === "wildShapeBonus" &&
+          modifier?.data?.field === "attack"
         ) {
-          let value = modifier.data?.value || 0;
-          if (modifier.data?.valueType === "number") {
+          let value = modifier?.data?.value || 0;
+          if (modifier?.data?.valueType === "number") {
             value = parseInt(value, 10) || 0;
           } else if (typeof value === "string") {
             // Resolve {expression}/ternary and class-level tokens.
@@ -2144,10 +2144,10 @@ function getEffectsAndModifiersForToken(
             results.push({
               name: feature?.name || "Wild Shape Bonus",
               value: value,
-              active: modifier.data?.active === true,
+              active: modifier?.data?.active === true,
               modifierType: "attackBonus",
               field: field,
-              valueType: modifier.data?.valueType,
+              valueType: modifier?.data?.valueType,
               isPenalty: false,
               isEffect: false,
             });
@@ -2167,10 +2167,10 @@ function getEffectsAndModifiersForToken(
       const modifiers = feature.data?.modifiers || [];
       modifiers.forEach((modifier) => {
         if (
-          modifier.data?.type === "wildShapeBonus" &&
-          modifier.data?.field === "damage"
+          modifier?.data?.type === "wildShapeBonus" &&
+          modifier?.data?.field === "damage"
         ) {
-          let value = modifier.data?.value || "";
+          let value = modifier?.data?.value || "";
           if (value) {
             // Resolve {expression}/ternary and class-level tokens (e.g. Primal
             // Strike's "{Druid Level >= 15 ? 2d8 thunder : 1d8 thunder}"), the
@@ -2181,10 +2181,10 @@ function getEffectsAndModifiersForToken(
             results.push({
               name: feature?.name || "Wild Shape Bonus",
               value: value,
-              active: modifier.data?.active === true,
+              active: modifier?.data?.active === true,
               modifierType: "damageBonus",
               field: field,
-              valueType: modifier.data?.valueType,
+              valueType: modifier?.data?.valueType,
               isPenalty: false,
               isEffect: false,
             });
@@ -6387,9 +6387,9 @@ function updateAttributes(item, valuesToSet) {
   const hasModifiers =
     (item.data.modifiers || []).filter(
       (modifier) =>
-        modifier.data.type === "hitpoints" ||
-        modifier.data.type === "armorClassBonus" ||
-        modifier.data.type === "armorClassPenalty",
+        modifier?.data?.type === "hitpoints" ||
+        modifier?.data?.type === "armorClassBonus" ||
+        modifier?.data?.type === "armorClassPenalty",
     ).length > 0;
 
   if (!hasModifiers) {
@@ -6555,8 +6555,8 @@ function getAttunementSlots(item) {
   if (item?.data?.attunementExempt) return 0;
   let slots = 1;
   (item?.data?.modifiers || []).forEach((mod) => {
-    if (mod?.data?.type !== "attunementSlots" || mod.data.active === false) return;
-    const val = parseInt(mod.data.value, 10);
+    if (mod?.data?.type !== "attunementSlots" || mod?.data?.active === false) return;
+    const val = parseInt(mod?.data?.value, 10);
     if (!isNaN(val)) slots += val;
   });
   return Math.max(0, slots);

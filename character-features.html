@@ -178,12 +178,12 @@
     const hasAcMods =
       (feature?.data?.modifiers || []).filter(
         (mod) =>
-          mod.data.type === "armorClassCalculation" ||
-          mod.data.type === "armorClassBonus",
+          mod?.data?.type === "armorClassCalculation" ||
+          mod?.data?.type === "armorClassBonus",
       ).length > 0;
 
     const acCalculationMods = (feature?.data?.modifiers || []).filter(
-      (mod) => mod.data.type === "armorClassCalculation",
+      (mod) => mod?.data?.type === "armorClassCalculation",
     );
 
     if (hasAcMods) {
@@ -195,8 +195,8 @@
       acCalculationMods.forEach((mod) => {
         allAcCalculationMods.push({
           name: feature.name || "Feature",
-          value: mod.data?.value || 0,
-          field: mod.data?.field || "",
+          value: mod?.data?.value || 0,
+          field: mod?.data?.field || "",
         });
       });
       const dexMod = parseInt(updatedRecord?.data?.dexterityMod || "0", 10);
