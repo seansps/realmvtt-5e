@@ -108,9 +108,9 @@ section("attacker:effect: / target:effect: predicates");
     false,
   );
   assert(
-    "target:effect:bloodied false when downed (0 HP)",
+    "target:effect:bloodied true when downed (0 HP)",
     evaluateSinglePredicate("target:effect:bloodied", tgtDown),
-    false,
+    true,
   );
   assert(
     "target:effect:wounded true when missing any HP",
@@ -436,6 +436,41 @@ section("getEffectsAndModifiersForToken — non-array features/effects (REALMVTT
   }
   assert("object-shaped features/effects do not throw", threw, null);
   assert("returns an empty modifier list", Array.isArray(res) && res.length, 0);
+}
+
+section("_tokenIsBloodied — ruleset token status first, HP math fallback");
+{
+  const tok = (curhp) => ({ data: { curhp, hitpoints: 20 } });
+  // Older clients have no api.hasStatus: same formula in script.
+  assert("fallback: at half HP", ctx._tokenIsBloodied(tok(10)), true);
+  assert("fallback: above half HP", ctx._tokenIsBloodied(tok(11)), false);
+  assert("fallback: downed NPC stays bloodied", ctx._tokenIsBloodied(tok(0)), true);
+  assert(
+    "fallback: downed character stays bloodied",
+    ctx._tokenIsBloodied({ recordType: "characters", data: { curhp: 0, hitpoints: 20 } }),
+    true,
+  );
+  assert(
+    "fallback: character below 0 stays bloodied",
+    ctx._tokenIsBloodied({ recordType: "characters", data: { curhp: -3, hitpoints: 20 } }),
+    true,
+  );
+  assert(
+    "fallback: no max HP is never bloodied",
+    ctx._tokenIsBloodied({ recordType: "characters", data: { curhp: 0, hitpoints: 0 } }),
+    false,
+  );
+
+  // Current clients: the ruleset's "bloodied" token status decides.
+  const calls = [];
+  ctx.api.hasStatus = (id, target) => {
+    calls.push(id);
+    return target.data.curhp === 15;
+  };
+  assert("uses api.hasStatus when present", ctx._tokenIsBloodied(tok(15)), true);
+  assert("api.hasStatus can say no", ctx._tokenIsBloodied(tok(5)), false);
+  assert("asks for the bloodied status", calls.every((id) => id === "bloodied"), true);
+  delete ctx.api.hasStatus;
 }
 
 process.exit(summary());

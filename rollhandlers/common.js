@@ -4139,13 +4139,20 @@ function _slugifyName(name) {
 // are computed from a token's current/max HP rather than requiring an applied
 // effect token, so predicates like "target:effect:bloodied" stay correct even
 // if the Bloodied effect was never added or got dropped.
-//   bloodied — alive and at or below half max HP (rounded down), matching the
+//   bloodied — at or below half max HP (rounded down), including 0, matching the
 //              5e 2024 Bloodied condition threshold.
 //   wounded  — missing any hit points (below max).
 function _tokenIsBloodied(tok) {
+  // The ruleset's "bloodied" token status (settings.tokenStatuses) is the
+  // source of truth. The HP math below is the same formula, kept for clients
+  // that predate api.hasStatus.
+  if (typeof api !== "undefined" && typeof api.hasStatus === "function") {
+    return api.hasStatus("bloodied", tok);
+  }
   const maxhp = tok?.data?.hitpoints || 0;
   const curhp = tok?.data?.curhp || 0;
-  return maxhp > 0 && curhp > 0 && curhp <= Math.floor(maxhp / 2);
+  // Half HP or fewer, including 0 and below.
+  return maxhp > 0 && curhp <= Math.floor(maxhp / 2);
 }
 function _tokenIsWounded(tok) {
   const maxhp = tok?.data?.hitpoints || 0;

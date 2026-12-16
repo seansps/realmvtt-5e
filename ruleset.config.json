@@ -1569,6 +1569,19 @@
         }
       ]
     },
+    "tokenStatuses": [
+      {
+        "id": "bloodied",
+        "label": "Bloodied",
+        "formula": "hitpoints > 0 && curhp <= floor(hitpoints / 2)",
+        "visibleTo": "all",
+        "indicator": {
+          "style": "badge",
+          "color": "#b3261e",
+          "icon": "droplet"
+        }
+      }
+    ],
     "damage": {
       "enableDamage": true,
       "enableHealing": true,

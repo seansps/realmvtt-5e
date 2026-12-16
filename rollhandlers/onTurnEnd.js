@@ -109,8 +109,7 @@ const regenEndMods = getEffectsAndModifiersForToken(
 let regenEndHealing = 0;
 const regenEndDiceParts = [];
 let regenEndNames = "";
-const isBloodied =
-  token?.data?.curhp <= Math.floor((token?.data?.hitpoints || 0) / 2);
+const isBloodied = _tokenIsBloodied(token);
 regenEndMods.forEach((modifier) => {
   if (modifier.field === "bloodied" && !isBloodied) return;
   const raw = (modifier.value ?? "").toString().trim();
