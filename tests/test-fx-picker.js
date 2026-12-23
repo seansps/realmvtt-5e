@@ -13,7 +13,7 @@ function load() {
   const plays = [];
   const api = { playAnimation: (animation, from, to) => plays.push({ name: animation.animationName, from, to, animation }) };
   const ctx = vm.createContext({ api, console });
-  new vm.Script(`${code}\nthis.FX = { named: FX_NAMED, elements: FX_ELEMENTS, colors: FX_COLORS };`, { filename: file }).runInContext(ctx);
+  new vm.Script(`${code}\nthis.FX = { named: FX_NAMED, elements: FX_ELEMENTS, colors: FX_COLORS, matter: FX_MATTER, namedTraits: FX_NAMED_TRAITS, traitCues: FX_TRAIT_CUES, wordCues: FX_WORD_CUES, traitElements: FX_TRAIT_ELEMENTS };`, { filename: file }).runInContext(ctx);
   return { ctx, plays };
 }
 
@@ -35,7 +35,7 @@ const SOUNDS = new Set(`
   impact-small impact-wind spell-acid spell-force spell-necrotic spell-radiant stone-rise thunder trap-fire
   trap-frost trap-lightning trap-spores trap-thunder vines bow-shot arrow-hit swing-blade swing-blunt
   swing-creature swing-tentacle miss hit-bite hit-blunt hit-claw hit-pierce hit-slash hit-stab hit-thump
-  grab-chain grab-grip grab-organic
+  grab-chain grab-grip grab-organic water_1
 `.trim().split(/\s+/));
 
 const { ctx } = load();
@@ -50,17 +50,25 @@ const check = ([animation, sound], where) => {
   assert.ok(ANIMATIONS.has(animation), `${where}: no animation ${animation}`);
   assert.ok(sound === "" || SOUNDS.has(sound), `${where}: no sound ${sound}`);
 };
-Object.entries(ctx.FX.elements).forEach(([type, e]) => {
+Object.entries({ ...ctx.FX.elements, ...ctx.FX.matter }).forEach(([type, e]) => {
   ["travel", "impact", "area"].forEach((part) => check(e[part], `${type} ${part}`));
   if (e.breath) assert.ok(SOUNDS.has(e.breath));
   assert.ok(ctx.FX.colors[type], `${type} has a color`);
 });
-ctx.FX.named.forEach(([pattern, cue]) => {
+[...ctx.FX.named, ...ctx.FX.namedTraits].forEach(([pattern, cue]) => {
   ["travel", "impact", "area"].forEach((part) => cue[part] && check(cue[part], `${pattern} ${part}`));
   if (cue.cast) assert.ok(SOUNDS.has(cue.cast), `${pattern}: no sound ${cue.cast}`);
   if (typeof cue.color === "string") assert.ok(ctx.FX.colors[cue.color], `${pattern}: no color ${cue.color}`);
   assert.ok(!pattern.global, "a global pattern would match every other time");
 });
+[...ctx.FX.traitCues, ...ctx.FX.wordCues].forEach(([match, ...cues]) =>
+  cues.filter(Boolean).forEach((cue) => {
+    ["impact", "area"].forEach((part) => cue[part] && check(cue[part], `${match} ${part}`));
+    if (cue.cast) assert.ok(SOUNDS.has(cue.cast), `${match}: no sound ${cue.cast}`);
+    assert.ok(cue.color === null || ctx.FX.colors[cue.color], `${match}: no color ${cue.color}`);
+  }),
+);
+ctx.FX.traitElements.forEach((type) => assert.ok(ctx.FX.matter[type] || ctx.FX.elements[type], `no element ${type}`));
 ["abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation", ""].forEach((school) =>
   [true, false].forEach((hostile) => {
     const a = pick("Nameless", { school, hostile });
@@ -92,6 +100,24 @@ assert.equal(look("False Vigor", { healing: "temp" }), "dome_1");
 assert.equal(ctx.fxPick({ name: "Second Story Work" }), null, "a feature it doesn't know plays nothing");
 assert.equal(ctx.fxPick({ name: "Rage" }).animationName, "roar_1");
 assert.deepEqual([...ctx.fxTypes("1d8 slashing + 1d6 electricity")], ["lightning", "physical"]);
+
+// A ruleset that sends a spell's traits gets looks from them
+const traited = (name, traits, options = {}) => look(name, { traits, ...options });
+assert.equal(traited("Tidal Surge", ["Water", "Concentrate"], { hostile: true }), "splash_1");
+assert.equal(traited("Pulverizing Cascade", ["Water"], { damage: "6d6 bludgeoning", shape: "area", hostile: true }), "shockwave_area_1", "nothing flies there first");
+assert.equal(traited("Hurtling Stone", ["Earth"], { damage: "1d6 bludgeoning", attack: true, ranged: true }), "bullet_1 > burst_1");
+assert.equal(traited("Winter Bolt", ["Cold"], { damage: "1d12 piercing", attack: true, ranged: true }), "ice_1 > shards_1");
+assert.equal(traited("Dimensional Steps", ["Teleportation"]), "door_1");
+assert.equal(traited("Debilitating Terror", ["Emotion", "Fear", "Mental"], { hostile: true }), "doom_1", "fear isn't a charm");
+assert.equal(traited("Jealous Hex", ["Curse", "Hex"], { hostile: true }), "wisps_1");
+assert.equal(traited("Stoke the Heart", ["Emotion", "Hex", "Mental"]), "motes_1", "a helpful hex isn't a curse");
+assert.equal(traited("Runic Weapon", ["Concentrate"]), "surge_1", "its name, when its traits say nothing");
+assert.equal(traited("Kreven's Potent Web", ["Arcane"], { shape: "area" }), "cloud_area_1", "Level Up's rare spells are known by the spell they vary");
+assert.equal(traited("Web of Influence", ["Detection"]), "shimmer_1");
+assert.equal(traited("Divine Wrath", ["Spirit"], { damage: "4d10 spirit", shape: "area", hostile: true }), "column_area_1", "it isn't fire");
+assert.notEqual(pick("Void Warp", { damage: "2d4 void", traits: ["Void"] }).hue, pick("Heal", { healing: true, traits: ["Healing"] }).hue);
+assert.equal(look("Tidal Surge", { hostile: true }), "wisps_1", "without traits nothing changes");
+[null, undefined, "Fire", [null, {}, 3], {}].forEach((traits) => assert.doesNotThrow(() => pick("Odd", { traits, damage: "1d6 slashing" })));
 
 // Fire is already orange; other damage types color what's shared
 assert.equal("hue" in pick("Fire Bolt", { damage: "1d10 fire", attack: true, ranged: true }), false);

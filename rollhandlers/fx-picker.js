@@ -30,6 +30,7 @@ const FX_COLORS = {
   abjuration: [206, 0.5], conjuration: [40, 0.35], divination: [187, 0.55], enchantment: [323, 0.42],
   evocation: [45, 0.6], illusion: [256, 0.48], necromancy: [127, 0.4], transmutation: [34, 0.25],
   thorns: [94, 0.14], blood: [352, 0.15], earth: [36, 0.45], ice: [207, 0.7], air: [205, 0.8],
+  water: [203, 0.35], metal: [215, 0.7], plant: [104, 0.25], void: [272, 0.1], tech: [178, 0.4], strength: [24, 0.2],
 };
 
 // What flies, what lands and what fills an area, by damage type: [animation, sound]
@@ -47,6 +48,32 @@ const FX_ELEMENTS = {
   arcane: { travel: ["bolt_1", "travel-arcane"], impact: ["burst_1", "impact-small"], area: ["shockwave_area_1", "spell-force"] },
   physical: { travel: ["bullet_1", "travel-arcane"], impact: ["burst_1", "hit-thump"], area: ["shockwave_area_1", "impact-wind"] },
 };
+
+// The same for what a spell is made of, which only its traits tell: water that deals
+// bludgeoning damage should splash, not look like a stone
+const FX_MATTER = {
+  water: { travel: ["orb_1", ""], impact: ["splash_1", "water_1"], area: ["shockwave_area_1", "water_1"] },
+  earth: { travel: ["bullet_1", "swing-blunt"], impact: ["burst_1", "hit-thump"], area: ["shockwave_area_1", "stone-rise"] },
+  air: { travel: ["air_1", "wind-rush"], impact: ["gale_1", "impact-wind"], area: ["lift_area_1", "wind-rush"] },
+  metal: { travel: ["arrow_2", "swing-blade"], impact: ["sparks_1", "hit-slash"], area: ["shockwave_area_1", "hit-slash"] },
+  plant: { travel: ["orb_1", "leaves"], impact: ["leaves_1", "vines"], area: ["cloud_area_1", "vines"] },
+  void: { travel: ["orb_1", "travel-dark"], impact: ["wisps_1", "spell-necrotic"], area: ["cloud_area_1", "spell-necrotic"] },
+  blood: { travel: ["orb_1", "travel-dark"], impact: ["burst_1", "hit-stab"], area: ["cloud_area_1", "hit-stab"] },
+};
+
+// Traits, and Level Up's secondary schools, in this file's words
+const FX_TRAIT_NAMES = {
+  electricity: "lightning", sonic: "thunder", sound: "thunder", wood: "plant", plants: "plant", fungus: "plant",
+  vitality: "radiant", holy: "radiant", spirit: "radiant", good: "radiant", sanctified: "radiant", light: "radiant",
+  necrotic: "void", shadow: "void", darkness: "void", undead: "void", unholy: "void", evil: "void",
+  psychic: "mental", telepathy: "linguistic", communication: "linguistic", compulsion: "charm",
+  summoning: "summon", incarnate: "summon", thrall: "summon", shapechanging: "polymorph", morph: "polymorph",
+  scrying: "detection", prediction: "detection", revelation: "detection", knowledge: "detection", senses: "detection",
+  planar: "extradimensional",
+};
+
+// What a spell's traits make it, for one whose damage is physical or untyped
+const FX_TRAIT_ELEMENTS = ["fire", "cold", "lightning", "acid", "thunder", "water", "earth", "air", "metal", "plant", "poison", "force", "void", "radiant"];
 
 // Other games' names for the same damage
 const FX_TYPE_NAMES = {
@@ -150,6 +177,111 @@ const FX_NAMED = [
   [/^(innate sorcery|font of magic)$/, { color: "arcane", self: true, impact: ["swirl_1", "sorcery"], cast: "" }],
 ];
 
+// Particular names again, for a spell that comes with traits. These go before FX_NAMED.
+const FX_NAMED_TRAITS = [
+  [/^(wish|miracle|alter reality|manifestation)$/, { color: "bless", friendly: true, travel: null, impact: ["nova_1", "holy-nova"] }],
+  [/\bdivine wrath\b|\bdivine decree\b/, { type: "radiant", travel: null, area: ["column_area_1", "spell-radiant"], cast: "cast-divine" }],
+  [/\bshatter mind\b/, { type: "psychic", travel: ["wave_1", "travel-dark"], impact: ["mind_1", "impact-psychic"] }],
+  [/\bentangle fate\b/, { color: "curse", travel: null, impact: ["mark_1", "curse"] }],
+  [/\bweb of (influence|eyes)\b/, { color: "divination", travel: null, impact: ["shimmer_1", "buff"] }],
+  [/\bvitality web\b/, { color: "heal", friendly: true, travel: null, impact: ["radiance_1", "heal"] }],
+  [/\bproduce flame\b/, { area: null }],
+  [/\b(flame blade|blazing blade|blazing armory|infernal weapon)\b/, { self: true, area: null, impact: ["surge_1", "trap-fire"] }],
+  [/\bfire shield\b/, { type: "fire", self: true, area: null, impact: ["dome_1", "trap-fire"] }],
+  [/\bmeld into stone\b/, { color: "earth", self: true, impact: ["armor_1", "stone-rise"] }],
+  [/\bfaithful hound\b/, { color: "conjuration", travel: null, impact: ["rise_1", "summon"] }],
+  [/\b(insect plague|pestilence|murder of crows)\b/, { color: "thorns", travel: null, area: ["cloud_area_1", "swing-creature"], impact: ["burst_1", "hit-bite"] }],
+  [/\bwall of flesh\b/, { color: "blood", at: true, travel: null, area: ["cloud_area_1", "grab-organic"], impact: ["burst_1", "hit-stab"] }],
+  [/\b(glyph of warding|rune trap|symbol|zone of truth|ring of truth|forbiddance|hallow|magic circle)\b/, { color: "ward", at: true, travel: null, area: ["runes_area_1", "ward"] }],
+  [/\bantilife shell\b/, { color: "ward", travel: null, area: ["runes_area_1", "ward"] }],
+  [/\bpower word:? (?!kill)/, { type: "psychic", travel: null, impact: ["mind_1", "impact-psychic"] }],
+  [/\bdivine word\b/, { type: "radiant", travel: null, impact: ["nova_1", "holy-nova"], cast: "cast-divine" }],
+  [/^(create undead|animate dead)$/, { color: "void", travel: null, impact: ["rise_1", "summon"], cast: "cast-dark" }],
+  [/\banimate (objects?|rope|armor)\b/, { color: "conjuration", travel: null, impact: ["rise_1", "summon"] }],
+  [/^blight$/, { color: "void", travel: null, impact: ["wisps_1", "spell-necrotic"], cast: "cast-dark" }],
+  [/^(light|everlight|dancing lights)$/, { color: "radiant", friendly: true, travel: null, area: null, impact: ["flash_1", "holy-light"] }],
+  [/\bspeak with (plants|animals|stones|water)\b/, { color: "plant", friendly: true, travel: null, impact: ["shimmer_1", "buff"] }],
+  [/^locate\b/, { color: "divination", travel: null, impact: ["shimmer_1", "buff"] }],
+  [/\bfreedom of movement\b/, { color: "air", friendly: true, travel: null, impact: ["gale_1", "wind-rush"] }],
+  [/^knock$/, { color: "arcane", travel: null, impact: ["unravel_1", "spell-force"] }],
+  [/^geas$/, { color: "enchantment", travel: null, impact: ["charm_1", "curse"] }],
+  [/\bfalse (life|vitality)\b/, { color: "ward", friendly: true, travel: null, impact: ["dome_1", "ward"] }],
+  [/^slow$/, { color: "curse", travel: null, impact: ["timestop_1", "curse"] }],
+  [/\bmagic stone\b/, { color: "bless", friendly: true, travel: null, impact: ["surge_1", "buff"] }],
+  [/\bprismatic wall\b|\bchromatic wall\b|\bhypnotic pattern\b/, { color: null, at: true, travel: null, area: ["prism_area_1", "spell-radiant"], impact: ["prism_1", "spell-radiant"] }],
+];
+
+// What a spell with no damage does, by its traits: the first it has wins. Each is
+// [traits, what it looks like, what it looks like when it's hostile]
+const FX_TRAIT_CUES = [
+  [["negation"], { color: "ward", impact: ["unravel_1", "spell-force"], area: ["runes_area_1", "spell-force"] }],
+  [["healing"], { color: "heal", impact: ["crosses_1", "heal"], area: ["column_area_1", "heal"] }],
+  [["teleportation"], { color: "conjuration", impact: ["door_1", "teleport"] }],
+  [["summon"], { color: "conjuration", impact: ["rise_1", "summon"] }],
+  [["polymorph"], { color: "transmutation", impact: ["swirl_1", "buff"] }, { color: "transmutation", impact: ["swirl_1", "curse"] }],
+  [["fear"], { color: "curse", impact: ["doom_1", "curse"], area: ["cloud_area_1", "curse"] }],
+  [["illusion"], { color: "illusion", impact: ["shimmer_1", "sorcery"], area: ["mind_area_1", "sorcery"] }],
+  [["composition"], { color: "bless", impact: ["music_1", "inspire"], cast: "bard-strings" }, { color: "psychic", impact: ["music_1", "impact-psychic"], cast: "bard-strings" }],
+  [["sleep"], { color: "illusion", impact: ["shimmer_1", "sorcery"], area: ["mind_area_1", "sorcery"] }],
+  [["death"], { color: "void", impact: ["doom_1", "curse"], area: ["cloud_area_1", "curse"] }],
+  [["disease", "poison"], { color: "poison", impact: ["puff_1", "impact-poison"], area: ["cloud_area_1", "trap-spores"] }],
+  [["hex"], null, { color: "curse", impact: ["wisps_1", "curse"], area: ["cloud_area_1", "curse"] }],
+  [["curse", "misfortune"], { color: "curse", impact: ["wisps_1", "curse"], area: ["cloud_area_1", "curse"] }],
+  [["consecration"], { color: "bless", impact: ["sigil_1", "holy-light"], area: ["runes_area_1", "holy-light"] }],
+  [["time"], { color: "ward", impact: ["timestop_1", "ward"] }, { color: "curse", impact: ["timestop_1", "curse"] }],
+  [["fire"], { color: "fire", impact: ["surge_1", "trap-fire"], area: ["flames_area_1", "trap-fire"] }, { color: "fire", impact: ["engulf_1", "trap-fire"], area: ["flames_area_1", "trap-fire"] }],
+  [["cold"], { color: "cold", impact: ["ring_1", "trap-frost"], area: ["frost_area_1", "trap-frost"] }, { color: "cold", impact: ["shards_1", "trap-frost"], area: ["frost_area_1", "trap-frost"] }],
+  [["lightning"], { color: "lightning", impact: ["shock_1", "impact-lightning"], area: ["lightning_area_1", "trap-lightning"] }],
+  [["water"], { color: "water", impact: ["splash_1", "water_1"], area: ["cloud_area_1", "rain-call"] }],
+  [["plant"], { color: "plant", impact: ["leaves_1", "leaves"], area: ["cloud_area_1", "vines"] }],
+  [["earth"], { color: "earth", impact: ["rise_1", "stone-rise"], area: ["shockwave_area_1", "stone-rise"] }, { color: "earth", impact: ["burst_1", "stone-rise"], area: ["shockwave_area_1", "stone-rise"] }],
+  [["air"], { color: "air", impact: ["gale_1", "wind-rush"], area: ["lift_area_1", "wind-rush"] }],
+  [["metal"], { color: "metal", impact: ["armor_1", "ward"], area: ["runes_area_1", "ward"] }, { color: "metal", impact: ["sparks_1", "grab-chain"], area: ["shockwave_area_1", "grab-chain"] }],
+  [["radiant"], { color: "radiant", impact: ["radiance_1", "holy-light"], area: ["column_area_1", "holy-light"] }, { color: "radiant", impact: ["flash_1", "spell-radiant"], area: ["column_area_1", "spell-radiant"] }],
+  [["void"], { color: "void", impact: ["wisps_1", "shadow"], area: ["cloud_area_1", "shadow"] }],
+  [["force"], { color: "force", impact: ["ring_1", "spell-force"], area: ["runes_area_1", "spell-force"] }, { color: "force", impact: ["burst_1", "spell-force"], area: ["shockwave_area_1", "spell-force"] }],
+  [["prismatic"], { color: null, impact: ["prism_1", "spell-radiant"], area: ["prism_area_1", "spell-radiant"] }],
+  [["charm"], { color: "enchantment", impact: ["charm_1", "sorcery"], area: ["mind_area_1", "sorcery"] }, { color: "enchantment", impact: ["charm_1", "curse"], area: ["mind_area_1", "curse"] }],
+  [["thunder"], { color: "thunder", impact: ["music_1", "inspire"] }, { color: "thunder", impact: ["burst_1", "trap-thunder"], area: ["shockwave_area_1", "trap-thunder"] }],
+  [["fortune"], { color: "bless", impact: ["shimmer_1", "buff"] }],
+  [["emotion"], { color: "bless", impact: ["motes_1", "inspire"], area: ["mind_area_1", "inspire"] }, { color: "enchantment", impact: ["charm_1", "curse"], area: ["mind_area_1", "curse"] }],
+  [["detection"], { color: "divination", impact: ["shimmer_1", "buff"] }, null],
+  [["extradimensional"], { color: "illusion", impact: ["portal_1", "teleport"] }],
+  [["mental"], { color: "enchantment", impact: ["shimmer_1", "buff"], area: ["mind_area_1", "buff"] }, { color: "psychic", impact: ["mind_1", "impact-psychic"], area: ["mind_area_1", "impact-psychic"] }],
+  [["linguistic"], { color: "enchantment", impact: ["shimmer_1", "buff"] }],
+  [["movement"], { color: "air", impact: ["gale_1", "wind-rush"] }],
+  [["obscurement"], { color: "silver", impact: ["mist_1", "buff"], area: ["cloud_area_1", "wind-rush"] }],
+  [["protection"], { color: "ward", impact: ["dome_1", "ward"], area: ["runes_area_1", "ward"] }],
+  [["weaponry", "unarmed"], { color: "strength", impact: ["surge_1", "surge"] }],
+  [["beasts"], { color: "plant", impact: ["leaves_1", "leaves"] }],
+  [["enhancement"], { color: "bless", impact: ["surge_1", "buff"] }, null],
+  [["transformation"], { color: "transmutation", impact: ["swirl_1", "buff"] }],
+];
+
+// The same by words in its name, for one whose traits say nothing
+const FX_WORD_CUES = [
+  [/\b(counter(?!part)\w*|nullify|disjunction|negat\w*|unravel\w*|dispel\w*|antimagic|cleans\w*|purif\w*|unfetter\w*|freedom|erase|delete|redact|dismantle|disarm\w*|banish\w*|begone)\b/, { color: "ward", impact: ["unravel_1", "spell-force"], area: ["runes_area_1", "spell-force"] }],
+  [/\b(time|temporal|stasis|stagnate|freeze|quicken|accelerat\w*|rewind\w*|moment|reset|paradox|hasted)\b/, { color: "ward", impact: ["timestop_1", "ward"] }, { color: "curse", impact: ["timestop_1", "curse"] }],
+  [/\b(virus|hack|hat trick|algorithm|protocols?|bugfix|data|code|system|machine|computers?|tech\w*|nanites?|satellite|pga|turbocharg\w*|supercharg\w*|overclock|hyperlink|emoji|\w*moji|emoticon|paywall|optics|holo\w*|generator|dash nine|targetfinder|junk\w*|scrap|armor pga)\b/, { color: "tech", impact: ["surge_1", "surge"] }, { color: "tech", impact: ["sparks_1", "impact-lightning"] }],
+  [/\b(armou?r|skin|scales|carapace|hidebound|panoply|cloak|augmentation|ablation)\b/, { color: "ward", impact: ["armor_1", "ward"] }],
+  [/\b(ward\w*|shield\w*|protect\w*|barrier|aegis|guard\w*|shelter\w*|sanctu\w*|defen[sd]\w*|immunity|resist\w*|bulwark|absor\w*|endur\w*|fortif\w*|reinforc\w*|indestruct\w*|countermeasure|dampening|deflect\w*|bubble|sphere|globe|dome|wall|buffer|sacrifice|persistence|precaution|alarm|safe|safeguard|lock)\b/, { color: "ward", impact: ["dome_1", "ward"], area: ["runes_area_1", "ward"] }],
+  [/\b(jump|leap|rush|steps?|stride|sprint|dash|flight|wings?|fleet|speed\w*|feet|movement|climb|gecko|retreat|landing|glid\w*|float\w*|aloft|gravity|passage|haul|motion|shift|transit|carriage|rapid|agile|push|pull|airlift|velocity|stumble|tether|acrobat\w*)\b/, { color: "air", impact: ["gale_1", "wind-rush"], area: ["lift_area_1", "wind-rush"] }],
+  [/\b(blood\w*|sanguine|flesh|gore)\b/, { color: "blood", impact: ["wisps_1", "curse"], area: ["cloud_area_1", "curse"] }],
+  [/\b(weapons?|strikes?|might|strength|boost|surge|battle\w*|trance|perfect\w*|enhance\w*|empower\w*|muscle|assault|blades?|fists?|axes?|bullets?|ammo|shot|staff|flourish|hero\w*|rush|fury|athletic|physical|cutting|reload|triumph|siege)\b/, { color: "strength", impact: ["surge_1", "surge"] }, { color: "physical", impact: ["burst_1", "hit-slash"] }],
+  [/\b(\w*sights?|\w*vision|eyes?|\w*sens\w*|akashic|mind\w*|read\w*|know\w*|lore|memor\w*|memories|secrets?|truth|true\w*|translate|detect|signs?|track\w*|reveal\w*|foresee\w*|anticipat\w*|hypercognition|recall|recollections?|transcri\w*|scribe|cartography|speak|message|messenger|fact|discern\w*|glimpse|observation|measure|intuition|identify|commune|contact)\b/, { color: "divination", impact: ["shimmer_1", "buff"] }, { color: "curse", impact: ["wisps_1", "curse"], area: ["cloud_area_1", "curse"] }],
+  [/\b(bones?|graves?|corpse|death\w*|undead|undeath\w*|ghost\w*|skelet\w*|reanimat\w*|souls?|spirits?|ecto\w*|plague)\b/, { color: "void", impact: ["wisps_1", "spell-necrotic"], area: ["cloud_area_1", "spell-necrotic"] }],
+  [/\b(mend\w*|repairs?|restor\w*|renew\w*|remedy|healer's|rebirth|recovery)\b/, { color: "heal", impact: ["motes_1", "heal"] }],
+  [/\b(invisib\w*|disappear\w*|vanish\w*|disguise|hide|camouflage|veil|mists?|fog|smoke)\b/, { color: "silver", impact: ["mist_1", "buff"], area: ["cloud_area_1", "wind-rush"] }],
+  [/\b(luck\w*|fate|fated|odds|fortune)\b/, { color: "bless", impact: ["shimmer_1", "buff"] }, { color: "curse", impact: ["mark_1", "curse"] }],
+  [/\b(create|creation|conjur\w*|build|summon\w*|servants?|servitor|companion|familiar|eidolon|mount|instant|duplicate|clone|double|temporary|tool\w*|cabin|food|victuals|rations|feast|portal|call|vessel|ally|sentinel|twin|marvelous)\b/, { color: "conjuration", impact: ["rise_1", "summon"], area: ["runes_area_1", "summon"] }],
+  [/\b(lights?|glow\w*|trail|lights|lantern|star\w*|sun\w*|moon\w*|angelic|halo|radian\w*)\b/, { color: "radiant", impact: ["flash_1", "holy-light"], area: ["column_area_1", "holy-light"] }],
+  [/\b(toads?|bees?|insects?|beasts?|animals?|wild\w*|fey|leaves|vines?|trees?|roots?|toys|swarm\w*|monkeys|verminous|nature's|primal|forag\w*|dinosaur)\b/, { color: "plant", impact: ["leaves_1", "leaves"], area: ["cloud_area_1", "leaves"] }],
+  [/\b(songs?|hymn|raga|howl|chorus|music\w*|composition|melody|anthem|ballad|cackle)\b/, { color: "bless", impact: ["music_1", "inspire"] }, { color: "psychic", impact: ["music_1", "impact-psychic"] }],
+  [/\b(hand|telekinetic|adhere|apprentice|levitat\w*|kinetic|comet|charge)\b/, { color: "force", impact: ["ring_1", "spell-force"] }],
+  [/\b(edict|oath|pact|covenant|seal|atone|rites?|binding|ley|link\w*|bond\w*|heartbond|synchronize|insignia|token|contingency|swear|supplication)\b/, { color: "bless", impact: ["sigil_1", "sorcery"], area: ["runes_area_1", "sorcery"] }],
+  [/\b(elemental|arcane|magic|spell\w*|runic|rune|sigil|glyph)\b/, { color: "arcane", impact: ["sigil_1", "sorcery"], area: ["runes_area_1", "sorcery"] }],
+];
+
 function fxName(name) {
   return String(name || "").toLowerCase().replace(/[’‘]/g, "'").trim();
 }
@@ -200,6 +332,40 @@ function fxPlainCue(name, school, hostile, source) {
   return hostile ? { color: "curse", impact: ["wisps_1", "curse"] } : { color: { "cast-divine": "bless", "cast-nature": "nature", "cast-dark": "curse" }[fxCastSound(source, "")] || "arcane", impact: ["motes_1", "buff"] };
 }
 
+// A spell's traits in this file's words: [its own, and what they stand for]
+function fxTraits(traits) {
+  const words = (Array.isArray(traits) ? traits : []).map((trait) => fxName(trait?.name || trait)).filter(Boolean);
+  return [...new Set(words.flatMap((word) => [word, FX_TRAIT_NAMES[word] || word]))];
+}
+
+// The names to look for: Level Up's "Kreven's Potent Web" is also "potent web" and "web"
+function fxNames(called) {
+  const [, after] = called.match(/^\S+'s? (.+)$/) || [];
+  return after ? [called, after, after.replace(/^\S+ /, "")] : [called];
+}
+
+// What a spell that comes with traits looks like when it deals no damage
+function fxTraitCue(name, has, school, hostile) {
+  const side = ([, friendly, unfriendly = friendly]) => (hostile ? unfriendly : friendly);
+  const all = school === "illusion" ? [...has, school] : has;
+  const cue =
+    side(FX_TRAIT_CUES.find((row) => row[0].some((trait) => all.includes(trait)) && side(row)) || []) ||
+    side(FX_WORD_CUES.find(([pattern]) => pattern.test(name)) || []);
+  return cue ? { ...cue } : null;
+}
+
+// What a damaging spell is made of, when its damage alone (a blow, or none named) doesn't say
+function fxMatter(name, damage, type, has) {
+  const words = `${damage}`.toLowerCase();
+  if (/\bvoid\b/.test(words) && type === "necrotic") return "void";
+  if (type !== "physical" && type !== "arcane") return type;
+  const made = FX_TRAIT_ELEMENTS.find((trait) => has.includes(trait));
+  if (made) return made;
+  if (/\bbleed\b/.test(words)) return "blood";
+  if (/\btelekinetic\b|\bgravity\b/.test(name)) return "force";
+  return has.includes("mental") ? "psychic" : type;
+}
+
 /**
  * A spell's or power's animation, or null when nothing fits.
  * name     what it's called
@@ -212,44 +378,67 @@ function fxPlainCue(name, school, hostile, source) {
  * hostile  it's an attack or allows a save
  * self     it only affects its caster
  * school, source   see fxPlainCue and fxCastSound
+ * traits   the spell's traits (or secondary schools), if the ruleset has them: what
+ *          it's made of and what it does, for looks its damage and school don't tell
  * isSpell  a spell with no damage still gets a look; anything else needs a name we know
  */
 function fxPick(options) {
   return fxSafely(() => fxPickLook(options || {}));
 }
 
-function fxPickLook({ name = "", damage = "", healing = false, attack = false, ranged = false, shape = "", scale = 1, hostile = false, self = false, school = "", source = "", isSpell = false } = {}) {
+function fxPickLook({ name = "", damage = "", healing = false, attack = false, ranged = false, shape = "", scale = 1, hostile = false, self = false, school = "", source = "", isSpell = false, traits = null } = {}) {
   const called = fxName(name);
   if (!called) return null;
   if (!shape && /\bbreath\b/.test(called)) shape = "cone";
   const hasDamage = Array.isArray(damage) ? damage.length > 0 : !!damage;
   const kind = FX_SCHOOLS[fxName(school)] || fxName(school);
-  const named = (FX_NAMED.find(([pattern]) => pattern.test(called)) || [])[1];
+  const has = Array.isArray(traits) ? fxTraits(traits) : null;
+  const find = (rows, names) => (rows.find(([pattern]) => names.some((n) => pattern.test(n))) || [])[1];
+  const named = (has && find(FX_NAMED_TRAITS, fxNames(called))) || find(FX_NAMED, has ? fxNames(called) : [called]);
   if (!named && !hasDamage && !healing && !isSpell) return null;
 
-  const type = fxTypes(damage)[0] || (hasDamage ? "arcane" : "");
-  const element = FX_ELEMENTS[type];
+  const dealt = fxTypes(damage)[0] || (hasDamage ? "arcane" : "");
+  const type = has && dealt ? fxMatter(called, damage, dealt, has) : dealt;
+  const element = FX_MATTER[type] || FX_ELEMENTS[type];
+  // Stone, water and blades go up where they strike; nothing flies there first
+  const solid = !!has && (type === "physical" || !!FX_MATTER[type]);
   let cue;
   if (healing) {
     cue = healing === "temp" ? { color: "ward", impact: ["dome_1", "ward"] } : { color: "heal", impact: ["crosses_1", "heal"] };
+    if (has && healing !== "temp") cue.area = ["column_area_1", "heal"];
     cue.friendly = true;
   } else if (element) {
     cue = { type, impact: element.impact };
     const ray = /\b(ray|beam)\b/.test(called);
-    if (shape === "line") cue.travel = type === "lightning" ? element.travel : ["bolt_2", element.travel[1]];
+    if (solid && type === "physical") {
+      const blow = /slash/.test(damage) ? "hit-slash" : /pierc/.test(damage) ? "hit-pierce" : "hit-blunt";
+      cue.impact = [element.impact[0], blow];
+    }
+    if (has?.includes("summon")) {
+      cue = { color: "conjuration", impact: ["rise_1", "summon"] };
+      if (shape === "area") cue.area = ["shockwave_area_1", "summon"];
+    } else if (solid && (shape === "cone" || (shape === "line" && !["water", "void"].includes(type)))) {
+      cue.travel = type === "air" ? element.travel : ["wave_1", "impact-wind"];
+    } else if (solid && type === "physical" && attack && ranged && /pierc|slash/.test(damage)) {
+      cue.travel = ["arrow_2", "swing-blade"];
+    } else if (shape === "line") cue.travel = type === "lightning" ? element.travel : ["bolt_2", element.travel[1]];
     else if (shape === "cone") cue.travel = [element.travel[0], (/\bbreath\b/.test(called) && element.breath) || element.travel[1]];
     else if (shape === "area" || shape === "emanation") {
       cue.area = element.area;
-      if (type !== "radiant") cue.travel = element.travel;
+      if (type !== "radiant" && !solid) cue.travel = element.travel;
     } else if (attack && ranged) cue.travel = ray ? [FX_RAY[0], element.travel[1]] : element.travel;
     else if (attack && type === "lightning") cue.travel = ["arc_1", "travel-lightning"];
     else if (type === "radiant" && hostile) cue.impact = ["column_1", "spell-radiant"];
   } else {
-    cue = fxPlainCue(called, kind, hostile, source);
+    cue = (has && fxTraitCue(called, has, kind, hostile || !!named?.travel)) || fxPlainCue(called, kind, hostile, source);
+    // A spell known by name goes up over an area only if that's its look
+    if (has && named) delete cue.area;
     cue.friendly = !hostile;
     if (attack && ranged) cue.travel = FX_RAY;
   }
   if (named) cue = { ...cue, ...named, ...(named.type && !named.color ? { color: named.type } : {}) };
+
+  if (has && cue.type === "necrotic" && fxMatter(called, damage, "necrotic", has) === "void") cue.color = "void";
 
   const around = shape === "emanation" && !!cue.area;
   const hasArea = !!cue.area && (around || shape === "area" || !!cue.at);
