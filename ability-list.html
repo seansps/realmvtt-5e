@@ -224,6 +224,9 @@ ${ongoingDamageButton}`;
       api.promptRoll(abilityName, rollValue, undefined, metadata, "ability");
     } else if (ability?.data?.animation && tokenId) {
       api.playAnimation(ability?.data?.animation, tokenId, targetId);
+    } else if (tokenId) {
+      // A feature we know by name (Rage, Bardic Inspiration) has its own look
+      fxPlay(fxPick({ name: abilityName }), tokenId, [targetId]);
     }
   }
 </script>

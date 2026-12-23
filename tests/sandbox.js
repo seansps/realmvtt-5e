@@ -50,6 +50,9 @@ function createSandbox() {
   };
   const ctx = vm.createContext(sandbox);
 
+  const pickerCode = fs.readFileSync(rollhandlersDir + "/fx-picker.js", "utf8");
+  new vm.Script(pickerCode, { filename: "fx-picker.js" }).runInContext(ctx);
+
   // Load common.js (required by all other rollhandler scripts)
   const commonCode = fs.readFileSync(rollhandlersDir + "/common.js", "utf8");
   new vm.Script(commonCode, { filename: "common.js" }).runInContext(ctx);

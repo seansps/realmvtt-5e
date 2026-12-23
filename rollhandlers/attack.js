@@ -519,18 +519,21 @@ if (animation && animation.animationName) {
     return;
   }
   api.playAnimation(animation, tokenId, targetId);
-} else if (animation === undefined && damage) {
-  const animation = getAnimationFor({
-    abilityName: attack,
-    damage,
-    isRanged,
-  });
-  if (animation && animation.animationName) {
-    if (isRanged && targetId) {
-      // Only play the animation for ranged attacks if we have a target token
-      api.playAnimation(animation, tokenId, targetId);
-    } else if (!isRanged && tokenId) {
-      api.playAnimation(animation, tokenId, targetId);
-    }
-  }
+} else if (animation === undefined && (damage || data?.roll?.metadata?.isSpell)) {
+  let outcome = "";
+  if (isCritical || (isHit && !isMiss)) outcome = "hit";
+  else if (isMiss || dc > 0) outcome = "miss";
+  const guessed = fxOutcome(
+    getAnimationFor({
+      abilityName: attack,
+      damage,
+      isRanged,
+      isSpell: !!data?.roll?.metadata?.isSpell,
+      attack: true,
+      hostile: true,
+    }),
+    outcome,
+  );
+  // A ranged attack needs a target to fly to
+  if (targetId || !isRanged) fxPlay(guessed, tokenId, [targetId]);
 }

@@ -1256,28 +1256,26 @@ ${effectButtons}
   // ── Animation ─────────────────────────────────────────────────────────────
   if (animation === undefined || animation === null) {
     // Try to guess an animation based on the spell name and damage
+    const areaText = `${spell?.data?.range || ""} ${spell?.data?.area || ""} ${spell?.data?.description || ""}`;
     animation = getAnimationFor({
       abilityName: spellName,
       damage: spellDamage,
       healing: spellHealing,
       isRanged: rangedSpell,
-      shape: getSpellShape(spell),
+      shape: getSpellShape(spell) || (spell?.data?.isSave && fxIsArea(areaText) ? "area" : ""),
+      scale: fxAreaScale(areaText),
+      hostile: !!(spell?.data?.isAttack || spell?.data?.isSave),
+      self: /^\s*self\b/i.test(spell?.data?.range || ""),
+      school: spell?.data?.school,
+      source: [spell?.data?.spellLists || []].flat().join(" "),
+      isSpell: true,
     });
   }
 
   // If not an attack and there is an animation, play it
   if (!rollAttackButton && animation && animation.animationName) {
     const ourToken = api.getToken();
-    const targets = api.getTargets();
-    if (ourToken && targets.length > 0) {
-      targets.forEach((target) => {
-        if (target.token) {
-          api.playAnimation(animation, ourToken._id, target.token._id);
-        }
-      });
-    } else if (ourToken) {
-      api.playAnimation(animation, ourToken._id);
-    }
+    fxPlay(animation, ourToken?._id, api.getTargets());
   }
 
   if (typeof o.afterCast === "function") {

@@ -123,19 +123,14 @@ section("getAnimationFor — a line projects even when not ranged");
     isRanged: false,
     shape: "line",
   });
-  assert(
-    "line keeps the lightning animation",
-    bolt.animationName,
-    "lightning_1",
-  );
+  assert("a line of lightning is a beam", bolt.animationName, "beam_1");
   assert("line moves to destination", bolt.moveToDestination, true);
-  assert("line stretches to destination", bolt.stretchToDestination, true);
+  assert("a fire line stretches", getAnimationFor({ abilityName: "Fire Line", damage: "4d6 fire", shape: "line" }).stretchToDestination, true);
   assert("line is not destination-only", bolt.destinationOnly, false);
 }
 
-// A cone reads fine as the melee/self variant of the animation, so it is
-// deliberately NOT projected — only the Line shape overrides delivery.
-section("getAnimationFor — cones keep the melee variant");
+// A cone leaves the caster and reaches each target in it.
+section("getAnimationFor — cones fly to each target");
 {
   const cone = getAnimationFor({
     abilityName: "Cone of Cold",
@@ -144,7 +139,8 @@ section("getAnimationFor — cones keep the melee variant");
     shape: "cone",
   });
   assert("cone keeps the ice animation", cone.animationName, "ice_1");
-  assert("cone does not travel", cone.moveToDestination, false);
+  assert("cone travels", cone.moveToDestination, true);
+  assert("cone lands as shards", cone.impactAnimationName, "shards_1");
   assert("cone does not stretch", cone.stretchToDestination, false);
 
   // A cone on a spell that IS a ranged attack still delivers as ranged.
@@ -235,13 +231,14 @@ section("conjured arrow spells fire arrow_2, not a bow's arrow_1");
   assert("melee is untouched", anim("Acid Arrow", "4d4 acid", false), "splash_1");
 }
 
-section("pure elemental effects are unchanged");
+section("spells pick from the new effects");
 {
-  assert("Poison Spray", anim("Poison Spray", "2d12 poison"), "bolt_1");
+  assert("Poison Spray", anim("Poison Spray", "2d12 poison"), "puff_1");
   assert("Fireball", anim("Fireball", "8d6 fire"), "fire_2");
   assert("Ray of Frost", anim("Ray of Frost", "1d8 cold"), "bolt_2");
   assert("Magic Missile", anim("Magic Missile", "3d4+3 force"), "orb_1");
-  assert("Disintegrate keeps its hue override", hue("Disintegrate", "10d6 force"), 128);
+  assert("Disintegrate is green", hue("Disintegrate", "10d6 force"), 120);
+  assert("Disintegrate is a beam", anim("Disintegrate", "10d6 force"), "beam_1");
 }
 
 section("plain physical weapons are unchanged");

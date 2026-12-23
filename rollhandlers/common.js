@@ -3159,8 +3159,27 @@ function showHideLevelUpButton(record) {
   }
 }
 
+// An animation for an attack, spell or ability that has none set. Weapons and
+// natural attacks keep the looks below; everything else is fxPick's
+// (fx-picker.js), which also takes shape, scale, attack, hostile, school,
+// source, self and isSpell.
+function getAnimationFor(options) {
+  const { abilityName, damage = "", healing = "", isRanged = false } = options;
+  if (!abilityName) return null;
+  return fxFor(
+    {
+      ...options,
+      name: abilityName,
+      damage,
+      healing: /temp/i.test(healing) ? "temp" : !!healing,
+      ranged: isRanged,
+    },
+    () => getWeaponAnimationFor(options),
+  );
+}
+
 // Automatically determine an animation based on the attack or spell damage and ranged/melee
-function getAnimationFor({
+function getWeaponAnimationFor({
   abilityName,
   damage = "",
   healing = "",

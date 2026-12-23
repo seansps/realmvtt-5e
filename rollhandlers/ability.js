@@ -479,9 +479,8 @@ if (!animationToPlay && (damageTypes.length > 0 || showHealing)) {
     damage: !showHealing ? damageTypes.join(", ") : "",
     healing: showHealing ? "healing" : "",
     isRanged: true,
+    hostile: !showHealing,
   });
 }
 
-if (animationToPlay && animationToPlay.animationName && tokenId) {
-  api.playAnimation(animationToPlay, tokenId, targetId);
-}
+fxPlay(animationToPlay, tokenId, [targetId]);

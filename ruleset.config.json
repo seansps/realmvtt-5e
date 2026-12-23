@@ -3269,6 +3269,9 @@
         "file": "rollhandlers/common.js"
       },
       "scripts": {
+        "FxPicker": {
+          "file": "rollhandlers/fx-picker.js"
+        },
         "feature-utils": {
           "file": "rollhandlers/feature-utils.js"
         },
