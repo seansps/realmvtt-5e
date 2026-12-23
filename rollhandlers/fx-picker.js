@@ -524,7 +524,8 @@ function fxLand(animation, outcome) {
     // Whips, guns and Starfinder's weapons keep their own sound
     if (!["slash_1", "slash_2", "bludgeon_1", "arrow_1", "bolt_1"].includes(animation.sound)) swing = animation.sound;
     if (outcome === "miss") return { ...animation, sound: swing, impactAnimationName: "", impactSound: "miss" };
-    const energy = FX_ELEMENTS[fx.energy]?.impact;
+    // A ruleset can say how a weapon lands: fx.impact, [animation, sound]
+    const energy = fx.impact || FX_ELEMENTS[fx.energy]?.impact;
     return { ...animation, sound: swing, impactAnimationName: energy ? energy[0] : "", impactSound: energy ? energy[1] : hit };
   }
   if (outcome === "hit") return animation;
