@@ -3164,8 +3164,10 @@ function showHideLevelUpButton(record) {
 // (fx-picker.js), which also takes shape, scale, attack, hostile, school,
 // source, self and isSpell.
 function getAnimationFor(options) {
-  const { abilityName, damage = "", healing = "", isRanged = false } = options;
+  const { abilityName, healing = "", isRanged = false } = options;
   if (!abilityName) return null;
+  // Imported weapons write their type with a capital: "1d4 Piercing"
+  const damage = `${options.damage || ""}`.toLowerCase();
   return fxFor(
     {
       ...options,
@@ -3174,7 +3176,7 @@ function getAnimationFor(options) {
       healing: /temp/i.test(healing) ? "temp" : !!healing,
       ranged: isRanged,
     },
-    () => getWeaponAnimationFor(options),
+    () => getWeaponAnimationFor({ ...options, damage }),
   );
 }
 
