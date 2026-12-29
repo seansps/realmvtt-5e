@@ -5,7 +5,7 @@
 // The bow matcher is the part with teeth: it used to test /\bbow\b/, which a
 // one-word magic-item name like "Oathbow" never satisfies (there's no word
 // boundary between "oath" and "bow"), so those weapons silently fell through to
-// the generic arrow_2 instead of firing arrow_1.
+// the generic projectile instead of firing arrow_1.
 //
 // Run with: node tests/test-animation.js
 
@@ -38,13 +38,13 @@ section("getAnimationFor — compound and decorated bow names fire arrow_1");
 ].forEach((n) => assert(n, rangedPiercing(n), "arrow_1"));
 
 section("getAnimationFor — words merely ending in 'bow' are not bows");
-assert("Elbow", rangedPiercing("Elbow"), "arrow_2");
-assert("Elbow Strike", rangedPiercing("Elbow Strike"), "arrow_2");
-assert("Rainbow Blast", rangedPiercing("Rainbow Blast"), "arrow_2");
+assert("Elbow", rangedPiercing("Elbow"), "arrow_1");
+assert("Elbow Strike", rangedPiercing("Elbow Strike"), "arrow_1");
+assert("Rainbow Blast", rangedPiercing("Rainbow Blast"), "arrow_1");
 
-section("getAnimationFor — other ranged piercing still falls back to arrow_2");
+section("getAnimationFor — other ranged piercing still flies as a plain arrow_1");
 ["Javelin", "Dart", "Sling Bullet"].forEach((n) =>
-  assert(n, rangedPiercing(n), "arrow_2"),
+  assert(n, rangedPiercing(n), "arrow_1"),
 );
 
 section("getAnimationFor — melee piercing is unaffected by the bow matcher");
@@ -245,11 +245,19 @@ section("plain physical weapons are unchanged");
 {
   assert("Shortbow", anim("Shortbow", "1d6 piercing"), "arrow_1");
   assert("Oathbow", anim("Oathbow", "1d8 piercing"), "arrow_1");
-  assert("Elbow Strike", anim("Elbow Strike", "1d4 piercing"), "arrow_2");
-  assert("Rainbow Blast", anim("Rainbow Blast", "1d4 piercing"), "arrow_2");
+  assert("Elbow Strike", anim("Elbow Strike", "1d4 piercing"), "arrow_1");
+  assert("Rainbow Blast", anim("Rainbow Blast", "1d4 piercing"), "arrow_1");
   assert("melee dagger", anim("Dagger", "1d4 piercing", false), "pierce_1");
   assert("melee longsword", anim("Longsword", "1d8 slashing", false), "slash_1");
   assert("sling", anim("Sling", "1d4 bludgeoning"), "bullet_1");
+  assert("thrown handaxe", anim("Handaxe", "1d6 slashing"), "arrow_1");
+  assert("creature's arrow", anim("Poisoned Arrow", "1d6 piercing + 1d6 poison"), "arrow_1");
+  const shot = (n, damage = "1d4 piercing") => getAnimationFor({ abilityName: n, damage, isRanged: true });
+  assert("a dart doesn't twang", shot("Dart").sound, "swing-blade");
+  assert("a bow does", shot("Shortbow").sound, "arrow_1");
+  assert("a dart is smaller than a bow's arrow", shot("Dart").scale, 0.3);
+  assert("so is a handaxe", shot("Handaxe", "1d6 slashing").scale, 0.3);
+  assert("a bow's arrow keeps its size", shot("Shortbow").scale, undefined);
 }
 
 process.exit(summary());

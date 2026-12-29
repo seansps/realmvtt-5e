@@ -3278,7 +3278,13 @@ function getWeaponAnimationFor({
       if (isRanged && isBowName) {
         animation.animationName = "arrow_1";
       } else if (isRanged) {
-        animation.animationName = "arrow_2";
+        // Thrown: a dart, a javelin. A bow's arrow (scale 0.5), but smaller;
+        // arrow_2 is drawn as a glowing acid arrow.
+        animation.animationName = "arrow_1";
+        if (!/\barrows?\b/i.test(abilityName)) {
+          animation.sound = "swing-blade";
+          animation.scale = 0.3;
+        }
       } else {
         animation.animationName = "pierce_1";
       }
@@ -3286,7 +3292,12 @@ function getWeaponAnimationFor({
       animation.sound = isRanged ? "bolt_1" : "bludgeon_1";
       animation.animationName = isRanged ? "bullet_1" : "bludgeon_1";
     } else {
-      animation.sound = isRanged ? "bolt_1" : "slash_1";
+      // A thrown axe or chakram flies like any other thrown blade
+      animation.sound = isRanged ? "swing-blade" : "slash_1";
+      if (isRanged) {
+        animation.animationName = "arrow_1";
+        animation.scale = 0.3;
+      }
     }
     if (elementalType) {
       const tint = TINTS[elementalType];
@@ -3366,7 +3377,7 @@ function getWeaponAnimationFor({
 
   // Alternatively, if the ability name includes something that indicates a metallic weapon, we use slash_2
   // or a whip, use whip_1, or guns use gun_1
-  if (damage && isRanged && abilityName.toLowerCase().match(/\barrows?\b/)) {
+  if (damage && !physicalType && isRanged && abilityName.toLowerCase().match(/\barrows?\b/)) {
     // A conjured arrow — Melf's Acid Arrow and friends. arrow_2 is the magical
     // arrow, as distinct from arrow_1's fired-from-a-bow one. This wins over
     // the damage type's own animation, so an acid arrow is an arrow rather than
@@ -3388,6 +3399,7 @@ function getWeaponAnimationFor({
     animation.animationName = "arrow_1";
     animation.sound = "arrow_1";
   } else if (
+    !isRanged &&
     (abilityName.toLowerCase().includes("sword") ||
       abilityName.toLowerCase().includes("axe")) &&
     damage.includes("slashing")
