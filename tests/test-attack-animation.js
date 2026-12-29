@@ -44,4 +44,23 @@ assert.deepEqual(play, { from: "me", to: "foe", ...chosen }, "a chosen animation
 assert.equal(attack(14, { ...sword, animation: { animationName: "" } }).length, 0, "None stays silent");
 assert.equal(attack(14, { attack: "Longbow", damage: "1d8 piercing", isRanged: true, targetId: undefined }).length, 0, "an arrow needs a target");
 
+// The weapon named is in hand: swung up close, thrown at range, shot if it's a bow
+[play] = attack(14, sword);
+assert.equal(play.weapon, "longsword");
+[play] = attack(5, sword);
+assert.equal(play.weapon, "longsword", "a miss still swings");
+[play] = attack(14, { attack: "Dagger", damage: "1d4 piercing", isRanged: false });
+assert.deepEqual([play.weapon, !!play.moveToDestination], ["dagger", false]);
+[play] = attack(14, { attack: "Dagger", damage: "1d4 piercing", isRanged: true });
+assert.deepEqual([play.weapon, play.moveToDestination], ["dagger", true]);
+[play] = attack(14, { attack: "Longbow", damage: "1d8 piercing", isRanged: true });
+assert.deepEqual([play.weapon, play.animationName], ["longbow", "arrow_1"]);
+assert.equal(attack(14, { attack: "Claw", damage: "1d6 slashing", isRanged: false })[0].weapon, undefined);
+// The same for one set in the FX control to swing
+const swung = { animationName: "pierce_1", weapon: "spear", moveToDestination: false };
+[play] = attack(14, { attack: "Spear", damage: "1d6 piercing", isRanged: false, animation: swung });
+assert.deepEqual([play.animationName, play.weapon, play.moveToDestination], ["pierce_1", "spear", false]);
+[play] = attack(14, { attack: "Spear", damage: "1d6 piercing", isRanged: true, animation: swung });
+assert.deepEqual([play.weapon, play.moveToDestination], ["spear", true]);
+
 console.log("attack animation tests: ok");

@@ -295,7 +295,8 @@ const proficiencyBonus = data?.roll?.metadata?.attackerProficiencyBonus || 2;
 let damage = data?.roll?.metadata?.damage;
 // This means it's automatically a critical hit, if it was a hit
 let autoCritical = data?.roll?.metadata?.autoCritical;
-const animation = data?.roll?.metadata?.animation;
+// One set to swing its weapon throws it when the attack is ranged (fx-picker.js)
+const animation = fxChosen(data?.roll?.metadata?.animation, data?.roll?.metadata?.isRanged);
 const tokenId = data?.roll?.metadata?.tokenId;
 let targetId = data?.roll?.metadata?.targetId;
 const isRanged = data?.roll?.metadata?.isRanged;

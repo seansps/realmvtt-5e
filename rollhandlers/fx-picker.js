@@ -488,11 +488,121 @@ function fxIsWeapon({ name = "", damage = "", isSpell = false, healing = false, 
   return types.includes("physical") || (!types.length && !!damage) || FX_WEAPON_NAMES.test(fxName(name).replace(/\b(elbow|rainbow)\b/g, ""));
 }
 
-// A weapon's classic look, noted so fxOutcome can add how it lands
-function fxWeapon(animation, { name = "", damage = "" } = {}) {
+// What an attack's name says is in the attacker's hand, as Realm's own weapon
+// names, first match wins. Natural attacks hold nothing (FX_BODY).
+const FX_ARMS = [
+  // What shoots, before the swords and spears some are named for
+  [/\b(hand|pistol|one-handed) crossbow|crossbow,? \(?hand\b/, "hand_crossbow"],
+  [/\b(heavy|siege|great|arbalest) ?crossbow|crossbow,? \(?heavy\b|\barbalest\b|\bballista\b/, "heavy_crossbow"],
+  [/\b\w*crossbows?\b|\bcrossbolts?\b/, "light_crossbow"],
+  [/\b(long|great|war|oath|composite long)bows?\b|\bdaikyu\b/, "longbow"],
+  [/\b(?!elbow|rainbow|crossbow)\w*bows?\b/, "shortbow"],
+  [/\bblow ?guns?\b|\bblowpipes?\b/, "blowgun"],
+  [/\b(musket|arquebus|jezail|blunderbuss|long gun)s?\b/, "musket"],
+  [/\b(pistol|pepperbox|derringer|flintlock)s?\b/, "pistol"],
+  [/\b(halfling )?slings?( ?staff)?\b|\b(staff|stitched) ?sling\b/, "sling"],
+  [/\bdarts?\b/, "dart"],
+  // Named for another weapon, so ahead of it
+  [/\b(sword ?breaker|parrying|punching|throwing|butterfly)? ?(dagger|knife|knives|dirk|stiletto|kukri|main-gauche|poniard|kris|katar|tanto|pugio|shiv|seax|sais?)s?\b/, "dagger"],
+  [/\b(pole-?axe?|halberd|bardiche|guisarme|glaive-guisarme|fauchard|voulge|lochaber axe|bec de corbin|lucerne hammer|bill)s?\b/, "halberd"],
+  [/\b(glaive|naginata|guandao|war scythe|polearm|horsechopper)s?\b/, "glaive"],
+  [/\b(hand ?axe?|hatchet|tomahawk|(throwing|light) axe?)s?\b/, "handaxe"],
+  [/\b(great ?axe?|(double|dire|giant|executioner'?s?) axe?)s?\b/, "greataxe"],
+  [/\b(war ?pick|pick-?axe?|(heavy|light|great|ice) ?pick|pick|mattock|crow'?s beak)s?\b/, "war_pick"],
+  [/\b(\w*axe|(battle|war)? ?ax)s?\b/, "battleaxe"],
+  // Blades
+  [/\b(great ?sword|two-?handed sword|claymore|zweihander|flamberge|no-?dachi|(o|ō)dachi|full ?blade|executioner'?s sword)s?\b/, "greatsword"],
+  [/\b(short ?sword|gladius|wakizashi|dogslicer)(e?s)?\b/, "shortsword"],
+  [/\b(rapier|estoc|small ?sword|sword cane|spadone)s?\b/, "rapier"],
+  [/\b(scimitar|sab(er|re)|cutlass|falchion|falcata|shamshir|talwar|khopesh|katana|machete)(e?s)?\b/, "scimitar"],
+  [/\b\w*swords?\b|\b(aldori|elven curve|sun|moon|star|soul|frost|flame|pact) ?blade\b/, "longsword"],
+  [/\b(sickle|kama)s?\b/, "sickle"],
+  [/\bscythes?\b/, "scythe"],
+  // Heavy heads
+  [/\b(earth ?breaker|sledge ?(hammer)?|great ?hammer|war ?maul)s?\b/, "maul"],
+  [/\b(meteor hammer|\w*flails?|nunchaku|(ball and|spiked) chain)\b/, "flail"],
+  [/\b(light|throwing) hammers?\b|\bhammer,? \(?light\b/, "light_hammer"],
+  [/\b\w*hammers?\b/, "warhammer"],
+  [/\bmorning ?stars?\b/, "morningstar"],
+  [/\b(war|great|light|heavy|battle)? ?maces?\b/, "mace"],
+  [/\b(great ?clubs?|tetsubo)\b/, "greatclub"],
+  [/\b(war ?clubs?|clubs?|cudgel|baton|truncheon|nightstick)\b/, "club"],
+  // Points on poles
+  [/\b(trident|ranseur|pitchfork|(military|infernal|hell|war) ?fork)s?\b/, "trident"],
+  [/\b(javelin|pilum|pila)s?\b/, "javelin"],
+  [/\b(pike|sarissa)s?\b/, "pike"],
+  [/\b\w*spears?\b|\bharpoons?\b|\bpartisan\b|\bspetum\b/, "spear"],
+  [/\blances?\b/, "lance"],
+  [/\b(quarter|war|battle|fighting|bo)? ?(staff|staves|stave)\b/, "quarterstaff"],
+  [/(?<!\bpistol )\bwhips?\b/, "whip"],
+];
+
+// A body part or a plant. "Tail whip" and "hammer fist" are no weapon either.
+const FX_BODY = /\b(claws?|talons?|bites?|jaws?|fangs?|teeth|maws?|beak|horns?|antlers?|tusks?|gore|tails?|tentacles?|tendrils?|tongues?|pseudopods?|slams?|fists?|punch|kick|hoof|hooves|foot|feet|legs?|arms?|wings?|fins?|pincers?|mandibles?|stingers?|spines?|quills?|unarmed|vines?|roots?|thorns?|branch(es)?|web|hair)\b/;
+
+// Realm's guns are flintlocks: nothing stands in for a laser or a machine gun
+const FX_MODERN = /\b(laser|plasma|arc|sonic|cryo\w*|zero|beam|gyrojet|semi-?auto\w*|auto\w*|assault|sniper|antimatter|machine|gauss|magnetar|rail|coil\w*|pulse\w*|coldstar|acid|shock|stun)\b/;
+const FX_GUN = /\b(\w*guns?|\w*rifles?|\w*cannons?|\w*pistols?|carbine|revolver|blaster|launcher|shooter|repeater)\b/;
+
+// A ruleset's weapon group, for a name that says nothing ("Dorn-Dergar", in the flails)
+const FX_ARM_GROUPS = [
+  [/crossbow/, "light_crossbow"], [/\bbows?\b/, "longbow"], [/\bslings?\b/, "sling"], [/\bdarts?\b/, "dart"], [/\bkni(fe|ves)\b/, "dagger"],
+  [/light ?blade|blades ?light/, "shortsword"], [/\bswords?\b|heavy ?blade|blades ?heavy/, "longsword"], [/\baxes?\b/, "battleaxe"], [/\bpicks?\b/, "war_pick"],
+  [/\bflails?\b/, "flail"], [/\bhammers?\b/, "warhammer"], [/\bmaces?\b/, "mace"], [/\bclubs?\b/, "club"], [/\bpolearms?\b/, "halberd"], [/\bspears?\b/, "spear"], [/\bsta(ff|ves)\b/, "quarterstaff"],
+];
+
+const FX_SHOOTERS = ["hand_crossbow", "light_crossbow", "heavy_crossbow", "longbow", "shortbow", "blowgun", "musket", "pistol", "sling"];
+
+/** The weapon an attack is made with, or "" when nothing says. `group` is the ruleset's weapon group, if it has them. */
+function fxArm({ name = "", damage = "", group = "", ranged = false } = {}) {
+  const called = fxName(name);
+  const kind = fxName(Array.isArray(group) ? group.join(" ") : group).replace(/([a-z])[-_]([a-z])/g, "$1 $2");
+  // Hitting someone with a bow isn't shooting it, and a dagger pistol is a dagger up close
+  const find = (rows, text) => (rows.find(([pattern, arm]) => (ranged || !FX_SHOOTERS.includes(arm)) && pattern.test(text)) || [])[1] || "";
+  const grouped = kind ? find(FX_ARM_GROUPS, kind) : "";
+  if (FX_BODY.test(called) && !grouped) return "";
+  // A bear mauls too, but only the weapon crushes
+  const maul = /\bmauls?\b/.test(called) && (grouped || /bludgeon/i.test(String(damage))) ? "maul" : "";
+  const arm = maul || find(FX_ARMS, called) || grouped;
+  const flintlock = arm === "pistol" || arm === "musket";
+  if (flintlock && (FX_MODERN.test(called) || (kind && !/firearm/.test(kind)))) return "";
+  // A gun with an axe on it is fired, not thrown
+  if (ranged && !FX_SHOOTERS.includes(arm) && arm !== "dart" && (/firearm/.test(kind) || FX_GUN.test(called))) return "";
+  return arm;
+}
+
+const fxIsThrown = (arm, ranged) => !!ranged && arm !== "whip" && !FX_SHOOTERS.includes(arm);
+
+const FX_THROW = { moveToDestination: true, stretchToDestination: false, destinationOnly: false, startAtCenter: false };
+
+/** An attack's animation with the weapon in it: swung or shot, or thrown when a weapon that doesn't shoot is used at range. */
+function fxArmed(animation, options) {
+  return fxSafely(() => {
+    const arm = animation?.animationName ? fxArm(options) : "";
+    if (!arm) return animation;
+    // Realm throws a weapon whose animation travels, so one used up close can't have such a look
+    if (!options.ranged && (animation.moveToDestination || animation.stretchToDestination)) return animation;
+    return { ...animation, weapon: arm, ...(fxIsThrown(arm, options.ranged) ? FX_THROW : {}) };
+  }, animation);
+}
+
+/** An animation someone chose, for an attack at range: a weapon set to swing is thrown instead. */
+function fxChosen(animation, ranged) {
+  return fxSafely(() => {
+    if (!animation?.weapon || !animation.animationName || !fxIsThrown(animation.weapon, ranged) || animation.moveToDestination || animation.stretchToDestination) return animation;
+    const { rotation, animationSpeed, moveSpeed, opacity, hue, contrast, brightness, ...kept } = animation;
+    // The FX control saves a slash's own blue with it; any other color was chosen
+    const colored = hue !== undefined && hue !== null && { slash_1: 170, slash_2: 240 }[animation.animationName] !== hue;
+    return { ...kept, animationName: "arrow_1", scale: 0.3, ...(colored ? { hue, contrast, brightness } : {}), ...FX_THROW };
+  }, animation);
+}
+
+// A weapon's classic look with the weapon itself, noted so fxOutcome can add how it lands
+function fxWeapon(animation, options = {}) {
+  const { name = "", damage = "" } = options;
   if (!animation?.animationName) return animation || null;
   const energy = fxTypes(damage).find((t) => t !== "physical") || "";
-  return { ...animation, fx: { weapon: true, energy, name: fxName(name) } };
+  return { ...fxArmed(animation, options), fx: { weapon: true, energy, name: fxName(name) } };
 }
 
 /** A guess for anything. `classic` gives a weapon's look from before these effects. */

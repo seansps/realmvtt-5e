@@ -173,6 +173,64 @@ const whip = ctx.fxFor({ name: "Whip", damage: "1d4 slashing" }, () => ({ animat
 assert.equal(ctx.fxOutcome(whip, "hit").sound, "whip_1");
 assert.equal(ctx.fxOutcome(whip, "hit").impactSound, "hit-slash");
 
+// The weapon in hand, by name: Realm's own names (realm15-client: weaponMotions.ts)
+const WEAPONS = new Set(`
+  dagger shortsword longsword greatsword rapier scimitar sickle scythe handaxe battleaxe greataxe club greatclub mace
+  morningstar flail light_hammer warhammer maul war_pick spear javelin trident pike lance glaive halberd quarterstaff
+  shortbow longbow hand_crossbow light_crossbow heavy_crossbow pistol musket blowgun sling dart whip
+`.trim().split(/\s+/));
+{
+  const { arms, groups, shooters } = vm.runInContext("({ arms: FX_ARMS, groups: FX_ARM_GROUPS, shooters: FX_SHOOTERS })", ctx);
+  [...arms, ...groups].forEach(([, arm]) => assert.ok(WEAPONS.has(arm), arm));
+  shooters.forEach((arm) => assert.ok(WEAPONS.has(arm), arm));
+  WEAPONS.forEach((arm) => assert.ok(arms.some(([, a]) => a === arm) || arm === "maul", `${arm} is picked by some name`));
+
+  const arm = (name, more) => ctx.fxArm({ name, ...more });
+  const shot = { ranged: true };
+  Object.entries({
+    "+1 Longsword": "longsword", "Greatsword (Two-Handed)": "greatsword", "Longsword (two hands)": "longsword", Shortsword: "shortsword", "Main-Gauche": "dagger",
+    "Dwarven Waraxe": "battleaxe", "Hand Axe": "handaxe", "Orc Double Axe": "greataxe", Pickaxe: "war_pick", Halberd: "halberd", "Bec de Corbin": "halberd",
+    "Quarterstaff": "quarterstaff", "Staff of Fire": "quarterstaff", Longspear: "spear", "Lucerne Hammer": "halberd", "Light Hammer": "light_hammer", Whip: "whip", Lance: "lance",
+  }).forEach(([name, want]) => assert.equal(arm(name), want, name));
+  Object.entries({
+    "Hand Crossbow": "hand_crossbow", "Crossbow, Heavy": "heavy_crossbow", "Light Crossbow": "light_crossbow", Oathbow: "longbow", "Composite Shortbow": "shortbow",
+    "Flintlock Musket": "musket", "Dagger Pistol": "pistol", "Halfling Sling Staff": "sling", Blowgun: "blowgun", "Poison Dart": "dart", Javelin: "javelin",
+  }).forEach(([name, want]) => assert.equal(arm(name, shot), want, name));
+
+  // Bodies, plants and the unknown hold nothing
+  ["Claw", "Bite", "Tail Whip", "Vine Whip", "Hammer Fist", "Slam", "Rend", "Jax", "Rainbow", "Elbow", "Pistol Whip", "", null, 5].forEach((name) => assert.equal(arm(name), "", String(name)));
+  assert.equal(arm("Maul", { damage: "2d6 slashing" }), "", "a bear's maul");
+  assert.equal(arm("Maul", { damage: "2d6 Bludgeoning" }), "maul");
+  // A gun like no flintlock, and one with an axe on it
+  ["Laser Pistol", "Semi-Auto Pistol", "Shotgun", "Hammer Gun", "Laser Rifle"].forEach((name) => assert.equal(arm(name, shot), "", name));
+  assert.equal(arm("Dagger Pistol"), "dagger", "up close it's a dagger");
+  assert.equal(arm("Longbow"), "", "hitting someone with a bow isn't shooting it");
+  // A group tells when the name doesn't
+  assert.equal(arm("Dorn-Dergar", { group: "flail" }), "flail");
+  assert.equal(arm("Fist", { group: "brawling" }), "");
+  assert.equal(arm("Rapier", { group: "sword" }), "rapier");
+  assert.equal(arm("Zero Pistol", { group: "cryo", ranged: true }), "");
+
+  // Swung in hand, thrown at range, shot from a bow
+  const melee = { animationName: "pierce_1", sound: "slash_1", moveToDestination: false };
+  const far = { animationName: "arrow_1", sound: "swing-blade", moveToDestination: true };
+  assert.deepEqual({ ...ctx.fxArmed(melee, { name: "Dagger" }) }, { ...melee, weapon: "dagger" });
+  const thrown = ctx.fxArmed({ ...melee, destinationOnly: true }, { name: "Dagger", ranged: true });
+  assert.deepEqual([thrown.weapon, thrown.moveToDestination, thrown.destinationOnly], ["dagger", true, false]);
+  assert.deepEqual({ ...ctx.fxArmed(far, { name: "Longbow", ranged: true }) }, { ...far, weapon: "longbow" });
+  assert.equal(ctx.fxArmed(far, { name: "Dagger" }).weapon, undefined, "a look that travels would throw it");
+  assert.equal(ctx.fxArmed(null, { name: "Dagger" }), null);
+  assert.equal(ctx.fxOutcome(ctx.fxFor({ name: "Longsword", damage: "1d8 slashing" }, () => ({ animationName: "slash_1", sound: "slash_2" })), "miss").weapon, "longsword", "a miss still swings");
+
+  // One set in the FX control to swing is thrown at range, with only a color someone chose
+  const set = { animationName: "slash_1", weapon: "handaxe", hue: 170, contrast: 1, brightness: 0.2, moveSpeed: 5, sound: "swing-blade", impactSound: "hit-slash" };
+  assert.equal(ctx.fxChosen(set, false), set);
+  const hurled = ctx.fxChosen(set, true);
+  assert.deepEqual([hurled.animationName, hurled.weapon, hurled.moveToDestination, hurled.hue, hurled.moveSpeed, hurled.impactSound], ["arrow_1", "handaxe", true, undefined, undefined, "hit-slash"]);
+  assert.equal(ctx.fxChosen({ ...set, hue: 16 }, true).hue, 16);
+  [undefined, null, { animationName: "" }, { animationName: "fire_1" }, { ...set, weapon: "longbow" }, { ...set, weapon: "whip" }, { ...set, animationName: "fire_1", moveToDestination: true }].forEach((own) => assert.equal(ctx.fxChosen(own, true), own));
+}
+
 // Rolled target by target, only the first carries the area
 assert.equal(ctx.fxOther(fireball).animationName, "engulf_1");
 assert.equal(ctx.fxOutcome(ctx.fxOther(fireball), "miss"), null);

@@ -122,6 +122,8 @@ Fields such as `onload` and `onchange` only work on Realm VTT field HTML, not on
 
 An attack, spell or ability with no animation set gets one from `getAnimationFor` (common.js). Weapons keep the looks in this ruleset; everything else comes from `rollhandlers/fx-picker.js`, which is shared with the other rulesets (5e, Level Up, PF1e, PF2e, 4e, Draw Steel, Shadowdark): change it in all of them. Play a picked animation with `fxPlay`, not `api.playAnimation`.
 
+A weapon attack also shows the weapon (`weapon`, one of Realm's names, e.g. `longsword`), which `fxArm` reads from the attack's name, then its weapon group. It's swung; a bow or gun shoots; any other weapon used at range is thrown, including one a player set in the FX control (`fxChosen`). Natural attacks and modern guns have none. Add a weapon's name to `FX_ARMS`; the names Realm knows are in the FX control's Weapon list.
+
 ## Realm VTT API Reference
 
 See the `realm-vtt-api` skill for the API surface (data management, dice rolling, token management), the roll-type and metadata rules, and recipes for adding character options, calculations, and UI components.
