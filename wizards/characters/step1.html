@@ -63,7 +63,6 @@
       valuesToHide.push("pointBuyMsg");
     } else {
       valuesToShow.push("remainingPoints");
-      valuesToShow.push("pointBuyMsg");
     }
 
     if (valuesToHide.length > 0) {
@@ -72,30 +71,35 @@
     if (valuesToShow.length > 0) {
       api.setHidden(valuesToShow, false);
     }
+
+    // Scores may have been typed or rolled under another method. This also
+    // shows or hides the point buy message.
+    if (method === "point") {
+      updatePointBuy(method);
+    }
   }
 
   function onAttributeChange(value, field) {
-    const method = api.getValue("data.wizard.method");
-    // Recalculate the total points based on the new value
-    const strength = api.getValue("data.wizard.strength");
-    const dexterity = api.getValue("data.wizard.dexterity");
-    const constitution = api.getValue("data.wizard.constitution");
-    const intelligence = api.getValue("data.wizard.intelligence");
-    const wisdom = api.getValue("data.wizard.wisdom");
-    const charisma = api.getValue("data.wizard.charisma");
+    updatePointBuy(api.getValue("data.wizard.method"), { [field]: value });
+  }
 
+  // `changed` holds the score being edited, because api.getValue can still
+  // return its previous value while the onchange handler runs.
+  function updatePointBuy(method, changed = {}) {
     const valuesToSet = {};
 
     let currentPoints = 0;
     let minLessThan8 = false;
-    for (const attribute of [
-      strength,
-      dexterity,
-      constitution,
-      intelligence,
-      wisdom,
-      charisma,
+    for (const name of [
+      "strength",
+      "dexterity",
+      "constitution",
+      "intelligence",
+      "wisdom",
+      "charisma",
     ]) {
+      const attribute =
+        name in changed ? changed[name] : api.getValue(`data.wizard.${name}`);
       if (attribute > 15) {
         currentPoints += 100;
       } else if (attribute === 15) {
